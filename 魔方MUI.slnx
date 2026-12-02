@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="CubeDemo/MUICubeDemo.csproj" />
+  <Project Path="NewLife.Cube.MUI/NewLife.Cube.MUI.csproj" />
+</Solution>
