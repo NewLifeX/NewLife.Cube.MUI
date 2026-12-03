@@ -32,9 +32,10 @@ import {
   type WorkbenchWidgetView,
 } from '@newlifex/cube';
 import api from '@/api';
+import { getCurrentLanguage, t } from '@/i18n';
 
 /** 个人信息卡行标签，顺序与共享视图模型一致 */
-const PROFILE_LABELS = ['登录次数', '最后登录', '登录地址', '注册时间'];
+const profileLabels = () => [t('登录次数'), t('最近登录'), t('登录地址'), t('注册时间')];
 
 /** KPI 语义色 → MUI 调色板色值 */
 const KPI_COLORS: Record<string, string> = {
@@ -48,11 +49,11 @@ const KPI_COLORS: Record<string, string> = {
 };
 
 function greetingOf(hour: number): string {
-  if (hour < 6) return '夜深了';
-  if (hour < 12) return '早上好';
-  if (hour < 14) return '中午好';
-  if (hour < 18) return '下午好';
-  return '晚上好';
+  if (hour < 6) return t('夜深了');
+  if (hour < 12) return t('早上好');
+  if (hour < 14) return t('中午好');
+  if (hour < 18) return t('下午好');
+  return t('晚上好');
 }
 
 function MonitorCardBody({ points }: { points: MonitorPoint[] }) {
@@ -60,7 +61,7 @@ function MonitorCardBody({ points }: { points: MonitorPoint[] }) {
   const latest = points[points.length - 1];
 
   if (!points.length) {
-    return <Typography color="text.secondary">正在采集监控数据…</Typography>;
+    return <Typography color="text.secondary">{t('正在采集监控数据…')}</Typography>;
   }
 
   return (
@@ -116,7 +117,7 @@ export default function Home() {
         const merged = mergeWidgetsWithLayout(buildWorkbenchView(result.data).widgets, map);
         setVisibleWidgets(merged.visible);
         setHiddenWidgets(merged.hidden);
-      } else setError(result.error || '工作台加载失败');
+      } else setError(result.error || t('工作台加载失败'));
     } catch (ex) {
       setError(ex instanceof Error ? ex.message : String(ex));
     } finally {
@@ -132,7 +133,7 @@ export default function Home() {
 
   const startLayoutEdit = () => {
     setLayoutEditing(true);
-    setLayoutTip('拖动卡片调整顺序，点击隐藏按钮可隐藏卡片');
+    setLayoutTip(t('拖动卡片调整顺序，点击隐藏按钮可隐藏卡片'));
   };
 
   const cancelLayoutEdit = () => {
@@ -171,8 +172,8 @@ export default function Home() {
       const map = buildWidgetLayout(visibleWidgets, hiddenWidgets);
       if (await layoutLoader.save(map)) {
         setLayout(map);
-        setLayoutTip('布局已保存');
-      } else setLayoutTip('布局保存失败');
+        setLayoutTip(t('布局已保存'));
+      } else setLayoutTip(t('布局保存失败'));
     } finally {
       setSavingLayout(false);
     }
@@ -183,9 +184,9 @@ export default function Home() {
     try {
       if (await layoutLoader.reset()) {
         setLayout({});
-        setLayoutTip('布局已重置');
+        setLayoutTip(t('布局已重置'));
         applyLayout({});
-      } else setLayoutTip('布局重置失败');
+      } else setLayoutTip(t('布局重置失败'));
     } finally {
       setSavingLayout(false);
     }
@@ -226,7 +227,7 @@ export default function Home() {
     else stopPolling();
   }, [view?.hasChartWidget, startPolling, stopPolling]);
 
-  const today = new Date().toLocaleDateString(undefined, {
+  const today = new Date().toLocaleDateString(getCurrentLanguage(), {
     year: 'numeric',
     month: 'long',
     day: 'numeric',
@@ -247,11 +248,11 @@ export default function Home() {
         severity="error"
         action={
           <Button color="inherit" size="small" onClick={() => void load()}>
-            重试
+            {t('重试')}
           </Button>
         }
       >
-        {`工作台加载失败：${error}`}
+        {`${t('工作台加载失败')}：${error}`}
       </Alert>
     );
   }
@@ -271,15 +272,15 @@ export default function Home() {
         <Box sx={{ display: 'flex', gap: 1 }}>
           {layoutEditing ? (
             <>
-              <Button variant="outlined" disabled={savingLayout} onClick={() => void saveLayoutChanges()}>保存</Button>
-              <Button variant="outlined" disabled={savingLayout} onClick={() => void resetLayoutChanges()}>重置</Button>
-              <Button variant="text" onClick={cancelLayoutEdit}>完成</Button>
+              <Button variant="outlined" disabled={savingLayout} onClick={() => void saveLayoutChanges()}>{t('保存')}</Button>
+              <Button variant="outlined" disabled={savingLayout} onClick={() => void resetLayoutChanges()}>{t('重置')}</Button>
+              <Button variant="text" onClick={cancelLayoutEdit}>{t('完成')}</Button>
             </>
           ) : (
-            <Button variant="outlined" onClick={startLayoutEdit}>编辑布局</Button>
+            <Button variant="outlined" onClick={startLayoutEdit}>{t('编辑布局')}</Button>
           )}
           <Button variant="outlined" startIcon={<RefreshIcon />} disabled={loading} onClick={() => void load()}>
-            刷新
+            {t('刷新')}
           </Button>
         </Box>
       </Box>
@@ -292,10 +293,10 @@ export default function Home() {
 
       {layoutEditing && hiddenWidgets.length ? (
         <Box sx={{ mb: 2 }}>
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>已隐藏的卡片</Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>{t('已隐藏的卡片')}</Typography>
           <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
             {hiddenWidgets.map((widget) => (
-              <Chip key={widget.name} label={`${widget.title}（点击恢复）`} onClick={() => restoreWidget(widget.name)} />
+              <Chip key={widget.name} label={`${widget.title}${t('（点击恢复）')}`} onClick={() => restoreWidget(widget.name)} />
             ))}
           </Box>
         </Box>
@@ -359,7 +360,7 @@ export default function Home() {
                       {widget.title}
                     </Typography>
                     {layoutEditing ? (
-                      <Button size="small" onClick={() => hideWidget(widget.name)}>隐藏</Button>
+                      <Button size="small" onClick={() => hideWidget(widget.name)}>{t('隐藏')}</Button>
                     ) : null}
                   </Box>
                   <WidgetContent widget={widget} monitorPoints={monitorPoints} onNavigate={(url) => navigate(url)} />
@@ -415,7 +416,7 @@ function WidgetContent({
               <Chip
                 size="small"
                 color={widget.profile.online ? 'success' : 'default'}
-                label={widget.profile.online ? '在线' : '离线'}
+                label={widget.profile.online ? t('在线') : t('离线')}
               />
               {widget.profile.roles.map((role) => (
                 <Chip key={role} size="small" variant="outlined" label={role} />
@@ -427,7 +428,7 @@ function WidgetContent({
           {widget.profile.rows.map((row, index) => (
             <Grid key={row.key} item xs={6}>
               <Typography variant="caption" color="text.secondary">
-                {PROFILE_LABELS[index] || row.key}
+                {profileLabels()[index] || row.key}
               </Typography>
               <Typography variant="body2">{row.text}</Typography>
             </Grid>
@@ -438,7 +439,7 @@ function WidgetContent({
   }
 
   if (widget.kind === 'quickLinks') {
-    if (!widget.links?.length) return <Typography color="text.secondary">暂无快捷入口</Typography>;
+    if (!widget.links?.length) return <Typography color="text.secondary">{t('暂无快捷入口')}</Typography>;
     return (
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
         {widget.links.map((link) => (
@@ -450,8 +451,8 @@ function WidgetContent({
 
   if (widget.kind === 'loginLog') {
     const sections = [
-      { title: '最近登录', items: widget.logins ?? [], empty: '暂无登录记录' },
-      { title: '在线用户', items: widget.onlines ?? [], empty: '暂无在线用户' },
+      { title: t('最近登录'), items: widget.logins ?? [], empty: t('暂无登录记录') },
+      { title: t('在线用户'), items: widget.onlines ?? [], empty: t('暂无在线用户') },
     ];
     return (
       <Grid container spacing={2}>
@@ -511,6 +512,6 @@ function WidgetContent({
 
   if (widget.kind === 'text') return <Typography variant="body2">{widget.text}</Typography>;
 
-  return <Typography color="text.secondary">暂无数据</Typography>;
+  return <Typography color="text.secondary">{t('暂无数据')}</Typography>;
 }
 

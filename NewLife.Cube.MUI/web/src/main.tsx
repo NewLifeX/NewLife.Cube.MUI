@@ -7,12 +7,22 @@ import App from './App';
 import { useAppStore } from './stores/app';
 import { createAppTheme } from './theme';
 import api from './api';
+import { getCurrentLanguage } from './i18n';
+import { extractTokenFromHash } from '@newlifex/cube';
+import ToastHost from './components/ToastHost';
+import ConfirmProvider from './components/ConfirmProvider';
 
 // SSO 前端回调：后端在 source=front-end 场景重定向到 /#token=xxx，写入令牌后清理地址栏
-const ssoHash = window.location.hash;
-if (ssoHash.startsWith('#token=')) {
-  api.tokenManager.setToken(decodeURIComponent(ssoHash.slice('#token='.length)));
+const ssoToken = extractTokenFromHash();
+if (ssoToken) {
+  api.tokenManager.setToken(ssoToken);
   window.history.replaceState(null, '', window.location.pathname + window.location.search);
+}
+
+try {
+  document.documentElement.lang = getCurrentLanguage();
+} catch {
+  /* 忽略 */
 }
 
 function Root() {
@@ -22,9 +32,12 @@ function Root() {
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline />
-      <BrowserRouter>
-        <App />
-      </BrowserRouter>
+      <ConfirmProvider>
+        <BrowserRouter>
+          <App />
+        </BrowserRouter>
+        <ToastHost />
+      </ConfirmProvider>
     </ThemeProvider>
   );
 }
