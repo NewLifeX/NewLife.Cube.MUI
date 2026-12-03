@@ -122,7 +122,12 @@ export function setLanguage(language: string): void {
   } catch {
     /* SSR/测试环境忽略 */
   }
-  if (typeof window !== 'undefined') window.location.reload();
+  if (typeof window !== 'undefined') {
+    // 移除 URL 上的 lang 参数，否则其优先级高于本地存储，切换后仍停留在旧语言
+    const url = new URL(window.location.href);
+    url.searchParams.delete('lang');
+    window.location.replace(url.toString());
+  }
 }
 
 /**
@@ -134,7 +139,11 @@ export function setAutoLanguage(): void {
   } catch {
     /* 忽略 */
   }
-  if (typeof window !== 'undefined') window.location.reload();
+  if (typeof window !== 'undefined') {
+    const url = new URL(window.location.href);
+    url.searchParams.delete('lang');
+    window.location.replace(url.toString());
+  }
 }
 
 /**

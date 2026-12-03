@@ -39,7 +39,6 @@ import {
   resolveRecordId,
   type AiPageKind,
 } from '@/utils/route';
-import { notify } from '@/stores/notice';
 
 interface ChatMsg {
   id: number;

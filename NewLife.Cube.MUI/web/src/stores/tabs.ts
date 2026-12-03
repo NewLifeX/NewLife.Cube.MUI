@@ -63,13 +63,15 @@ export const useTabsStore = create<TabsState>((set, get) => ({
 
   add: (tab) => {
     const tabs = openTab(get().tabs, tab);
-    const trimmed =
-      tabs.length > MAX_TABS
-        ? [tabs[0], ...tabs.slice(1).filter((item) => item.id !== tab.id).slice(-(MAX_TABS - 2)), tabs[tabs.length - 1]]
-        : tabs;
-    const unique = trimmed.filter((item, index) => trimmed.findIndex((x) => x.id === item.id) === index);
-    writeTabs(unique);
-    set({ tabs: unique, activeId: tab.id });
+    const unique = tabs.filter((item, index) => tabs.findIndex((x) => x.id === item.id) === index);
+    let trimmed = unique;
+    if (unique.length > MAX_TABS) {
+      const last = unique[unique.length - 1];
+      const middle = unique.slice(1).filter((item) => item.id !== last.id);
+      trimmed = [unique[0], ...middle.slice(-(MAX_TABS - 2)), last];
+    }
+    writeTabs(trimmed);
+    set({ tabs: trimmed, activeId: tab.id });
   },
 
   setActive: (id) => set({ activeId: id }),

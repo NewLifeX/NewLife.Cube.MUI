@@ -15,9 +15,16 @@ function readCookie(key: string): string | null {
  * 「保存密码」登录后令牌同时写入持久 Cookie（后端有效期 365 天），
  * 浏览器清理 localStorage 后仍可从 Cookie 恢复登录态。
  */
+let lastValidToken: string | null = null;
+
 const tokenStorage: TokenStorage = {
-  getToken: () => localStorage.getItem('token') ?? readCookie('token'),
+  getToken: () => {
+    const token = localStorage.getItem('token') ?? readCookie('token');
+    if (token) lastValidToken = token;
+    return token;
+  },
   setToken: (token, expireIn) => {
+    lastValidToken = token;
     localStorage.setItem('token', token);
     const exp = expireIn && expireIn > 0 ? `; max-age=${expireIn}` : '';
     document.cookie = `token=${encodeURIComponent(token)}; path=/; SameSite=Lax${exp}`;
@@ -44,8 +51,11 @@ export const api: CubeApi = createCubeApi({
   metaCacheScope: () => getCurrentLanguage(),
   additionalRequestHeaders: () => ({ 'Accept-Language': getCurrentLanguage() }),
   onUnauthorized(url) {
-    // 菜单/站点等辅助接口的瞬时 401 不应把用户踢下线；真正的会话失效由实体接口兜住
-    if (url && url.startsWith('/Cube/') && api.tokenManager.getToken()) return;
+    // 菜单/站点等辅助接口的瞬时 401 不应把用户踢下线；恢复最近有效令牌，真正的会话失效由实体接口兜住
+    if (url && url.startsWith('/Cube/') && lastValidToken) {
+      tokenStorage.setToken(lastValidToken);
+      return;
+    }
     if (typeof window === 'undefined') return;
     const { pathname, search } = window.location;
     if (pathname === '/login') return;

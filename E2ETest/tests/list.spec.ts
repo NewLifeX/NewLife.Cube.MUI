@@ -73,6 +73,14 @@ test.describe('实体列表与表单', () => {
     await page.keyboard.press('Escape');
   });
 
+  test('表格/图表视图可切换', async ({ page }) => {
+    await page.goto('/School/Student');
+    await page.getByRole('button', { name: '图表', exact: true }).click();
+    await expect(page.getByText('暂无图表').or(page.locator('canvas').first())).toBeVisible({ timeout: 15_000 });
+    await page.getByRole('button', { name: '表格', exact: true }).click();
+    await expect(page.getByRole('columnheader', { name: /名称/ })).toBeVisible();
+  });
+
   test('导出 CSV 携带令牌下载文件', async ({ page }) => {
     await page.goto('/School/Student');
     await page.getByRole('button', { name: '高级' }).click();
