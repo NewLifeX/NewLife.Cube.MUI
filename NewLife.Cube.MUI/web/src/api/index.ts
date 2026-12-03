@@ -1,10 +1,55 @@
-import { createCubeApi } from '@newlifex/cube';
-import type { CubeApi } from '@newlifex/cube';
+import { createCubeApi, type CubeApi, type TokenStorage } from '@newlifex/cube';
+import { getCurrentLanguage } from '@/i18n';
+import { CUBE_TOKEN_EVENT } from '@/api/tokenEvents';
 
+/** 从 Cookie 读取指定键（localStorage 丢失时回退） */
+function readCookie(key: string): string | null {
+  if (typeof document === 'undefined') return null;
+  const match = document.cookie.match(new RegExp(`(?:^|;\\s*)${key}=([^;]*)`));
+  return match ? decodeURIComponent(match[1]) : null;
+}
+
+/**
+ * 双通道 Token 存储：localStorage 优先 + Cookie 兜底
+ *
+ * 「保存密码」登录后令牌同时写入持久 Cookie（后端有效期 365 天），
+ * 浏览器清理 localStorage 后仍可从 Cookie 恢复登录态。
+ */
+const tokenStorage: TokenStorage = {
+  getToken: () => localStorage.getItem('token') ?? readCookie('token'),
+  setToken: (token, expireIn) => {
+    localStorage.setItem('token', token);
+    const exp = expireIn && expireIn > 0 ? `; max-age=${expireIn}` : '';
+    document.cookie = `token=${encodeURIComponent(token)}; path=/; SameSite=Lax${exp}`;
+    window.dispatchEvent(new Event(CUBE_TOKEN_EVENT));
+  },
+  clearToken: () => {
+    localStorage.removeItem('token');
+    document.cookie = 'token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
+    window.dispatchEvent(new Event(CUBE_TOKEN_EVENT));
+  },
+};
+
+/**
+ * 全局 API 客户端
+ *
+ * - 实体接口自动补 /api 前缀，服务接口（/Auth /Cube /Sso）同源直连；
+ * - 请求统一携带 Accept-Language，后端按此返回本地化菜单/元数据与消息；
+ * - 401 统一跳转登录页并带上回跳地址；/Cube/* 的瞬时 401 不打断会话。
+ */
 export const api: CubeApi = createCubeApi({
   baseURL: import.meta.env.DEV ? '' : (import.meta.env.VITE_API_URL ?? ''),
-  onUnauthorized() {
-    window.location.href = '/login';
+  tokenStorage,
+  tokenHeaderPrefix: 'Bearer ',
+  metaCacheScope: () => getCurrentLanguage(),
+  additionalRequestHeaders: () => ({ 'Accept-Language': getCurrentLanguage() }),
+  onUnauthorized(url) {
+    // 菜单/站点等辅助接口的瞬时 401 不应把用户踢下线；真正的会话失效由实体接口兜住
+    if (url && url.startsWith('/Cube/') && api.tokenManager.getToken()) return;
+    if (typeof window === 'undefined') return;
+    const { pathname, search } = window.location;
+    if (pathname === '/login') return;
+    window.location.href = `/login?redirect=${encodeURIComponent(pathname + search)}`;
   },
 });
 
