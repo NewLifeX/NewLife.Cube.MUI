@@ -17,7 +17,7 @@
 - 共享 npm 核心：基于 `@newlifex/cube` 的 API、页面逻辑、字段映射与认证，多皮肤共享框架无关核心。
 - 多皮肤切换：魔方自动发现已引用的皮肤包，通过 `SpaSkin` 设置切换。
 - 功能对齐 Cube.Vue / Cube.React：登录（验证码、MFA、租户、OAuth）、注册、找回密码、账号激活、工作台、账号中心（资料/安全）、树形表格、列设置、导入导出、开发操作、菜单搜索、多标签页、主题与界面语言。
-- 双层测试：Vitest 覆盖工具模块，Playwright 覆盖登录、导航、实体 CRUD、配置页、权限、账号中心与列表增强。
+- 双层测试：Vitest 覆盖工具模块，Playwright 覆盖登录、导航与菜单搜索、工作台、列表增强（列设置/树形/导入导出）、账号中心、界面语言与主题、AI 助手面板。
 
 ## 文档索引
 
@@ -77,7 +77,7 @@ dotnet pack NewLife.Cube.MUI/NewLife.Cube.MUI.csproj -c Release -o out
 
 ### E2E 测试
 
-`E2ETest/` 下的 Playwright 套件覆盖菜单全部页面，以及增删改查、配置、权限与导航交互：
+`E2ETest/` 下的 Playwright 套件覆盖登录、导航与菜单搜索、工作台、列表增强（列设置/树形/导入导出）、账号中心、界面语言与主题、AI 助手面板：
 
 ```bash
 # 演示站点（SQLite，http://localhost:7123）

@@ -77,7 +77,7 @@ dotnet pack NewLife.Cube.MUI/NewLife.Cube.MUI.csproj -c Release -o out
 
 ### E2E tests
 
-The Playwright suite in `E2ETest/` covers every menu page plus CRUD, config, permission and navigation flows against the demo site.
+The Playwright suite in `E2ETest/` covers sign-in, navigation and menu search, list enhancements (column settings, tree table, import/export), the workbench, account center, UI language/theme and the AI assistant panel against the demo site.
 
 ```bash
 # demo site on http://localhost:7123 (SQLite)
