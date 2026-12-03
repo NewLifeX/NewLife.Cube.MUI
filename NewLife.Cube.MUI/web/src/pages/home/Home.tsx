@@ -259,10 +259,21 @@ export default function Home() {
 
   return (
     <Box>
-      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2, mb: 2 }}>
+      <Box
+        sx={{
+          display: 'flex',
+          flexDirection: { xs: 'column', sm: 'row' },
+          alignItems: { xs: 'flex-start', sm: 'center' },
+          justifyContent: 'space-between',
+          gap: 2,
+          mb: 2,
+        }}
+      >
         <Box>
           <Typography variant="h5">
-            {greetingOf(new Date().getHours())}，{view?.displayName || '-'}
+            {greetingOf(new Date().getHours())}
+            {getCurrentLanguage().startsWith('zh') ? '，' : ', '}
+            {view?.displayName || '-'}
           </Typography>
           <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
             {today}

@@ -276,7 +276,11 @@ export default function Layout() {
 
   const breadcrumb = useMemo(() => {
     if (isHomePath(location.pathname)) return [t('工作台')];
-    const hit = flatMenus.find((menu) => normalizeMenuPath(menu.path).toLowerCase() === location.pathname.toLowerCase());
+    const path = location.pathname.toLowerCase();
+    // 账号中心不在菜单树中，按固定路由给出可读名称，避免直接显示 profile 之类的路径片段
+    if (path === '/profile') return [t('首页'), t('个人资料')];
+    if (path === '/profile/security') return [t('首页'), t('个人资料'), t('安全设置')];
+    const hit = flatMenus.find((menu) => normalizeMenuPath(menu.path).toLowerCase() === path);
     if (!hit) return [t('首页'), location.pathname.split('/').filter(Boolean).pop() || ''];
     return getMenuPath(flatMenus, hit).split(' › ').filter(Boolean);
   }, [flatMenus, location.pathname]);
@@ -309,7 +313,10 @@ export default function Layout() {
             <ViewInAr color="primary" />
           )}
           {!collapsed ? (
-            <Typography variant="subtitle1" noWrap sx={{ fontWeight: 600 }}>
+            <Typography
+              variant="subtitle1"
+              sx={{ fontWeight: 600, fontSize: 15, lineHeight: 1.25, wordBreak: 'break-word', textWrap: 'balance' }}
+            >
               {siteName}
             </Typography>
           ) : null}

@@ -30,6 +30,7 @@ import { useUserStore, logoutAndRedirect } from '@/stores/user';
 import { useConfirm } from '@/components/ConfirmProvider';
 import { notify } from '@/stores/notice';
 import { getCurrentLanguage, t } from '@/i18n';
+import { formatDate, isMinDate } from '@/utils/format';
 
 export default function Profile() {
   const navigate = useNavigate();
@@ -51,7 +52,7 @@ export default function Profile() {
         setForm({
           displayName: data?.displayName || '',
           sex: String(data?.sex ?? ''),
-          birthday: (data?.birthday || '').slice(0, 10),
+          birthday: isMinDate(data?.birthday) ? '' : (data?.birthday || '').slice(0, 10),
           mail: data?.mail || '',
           mobile: data?.mobile || '',
         });
@@ -165,7 +166,7 @@ export default function Profile() {
               { label: t('登录次数'), value: profile?.logins ?? userInfo?.logins },
               { label: t('最近登录'), value: profile?.lastLogin ?? userInfo?.lastLogin },
               { label: t('登录IP'), value: profile?.lastLoginIP ?? userInfo?.lastLoginIP },
-              { label: t('注册时间'), value: profile?.registerTime ?? userInfo?.registerTime },
+              { label: t('注册时间'), value: formatDate(profile?.registerTime ?? userInfo?.registerTime) || '—' },
             ].map((item) => (
               <Grid key={item.label} item xs={6} sm={3}>
                 <Typography variant="caption" color="text.secondary">
