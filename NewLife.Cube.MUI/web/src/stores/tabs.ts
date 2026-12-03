@@ -1,0 +1,99 @@
+/**
+ * 多标签页状态（localStorage 持久化）
+ *
+ * 标签由路由自动打开；关闭单个/关闭其他/关闭全部沿用共享包的纯函数口径。
+ * 首页标签固定不可关闭；最多保留 20 个标签，超出淘汰最早的非首页标签。
+ */
+import { create } from 'zustand';
+import { closeAllTabs, closeOtherTabs, closeTab, createTab, openTab, type TabItem } from '@newlifex/cube';
+import { t } from '@/i18n';
+
+const STORAGE_KEY = 'cube-tabs';
+const MAX_TABS = 20;
+
+/** 首页标签 */
+export function homeTab(): TabItem {
+  return { ...createTab('/home', '/home', t('工作台')), closable: false };
+}
+
+function readTabs(): TabItem[] | null {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    const list = JSON.parse(raw) as TabItem[];
+    if (!Array.isArray(list)) return null;
+    return list
+      .filter((item) => item && typeof item.id === 'string' && typeof item.path === 'string' && item.path !== '/')
+      .map((item) => ({ ...item, closable: item.id !== homeTab().id }))
+      .slice(0, MAX_TABS);
+  } catch {
+    return null;
+  }
+}
+
+function writeTabs(tabs: TabItem[]): void {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(tabs));
+  } catch {
+    /* 忽略 */
+  }
+}
+
+interface TabsState {
+  tabs: TabItem[];
+  activeId: string;
+  add: (tab: TabItem) => void;
+  setActive: (id: string) => void;
+  close: (id: string) => { nextActiveId: string | null };
+  closeOthers: (id: string) => void;
+  closeAll: () => { nextActiveId: string | null };
+}
+
+const initialTabs = (() => {
+  const saved = readTabs();
+  const home = homeTab();
+  if (!saved?.length) return [home];
+  const withoutHome = saved.filter((item) => item.id !== home.id);
+  return [home, ...withoutHome];
+})();
+
+export const useTabsStore = create<TabsState>((set, get) => ({
+  tabs: initialTabs,
+  activeId: initialTabs[initialTabs.length - 1]?.id ?? '',
+
+  add: (tab) => {
+    const tabs = openTab(get().tabs, tab);
+    const trimmed =
+      tabs.length > MAX_TABS
+        ? [tabs[0], ...tabs.slice(1).filter((item) => item.id !== tab.id).slice(-(MAX_TABS - 2)), tabs[tabs.length - 1]]
+        : tabs;
+    const unique = trimmed.filter((item, index) => trimmed.findIndex((x) => x.id === item.id) === index);
+    writeTabs(unique);
+    set({ tabs: unique, activeId: tab.id });
+  },
+
+  setActive: (id) => set({ activeId: id }),
+
+  close: (id) => {
+    const state = get();
+    const result = closeTab(state.tabs, id, state.activeId);
+    writeTabs(result.tabs);
+    set({ tabs: result.tabs, activeId: result.nextActiveId ?? state.activeId });
+    return { nextActiveId: result.nextActiveId };
+  },
+
+  closeOthers: (id) => {
+    const tabs = closeOtherTabs(get().tabs, id);
+    writeTabs(tabs);
+    set({ tabs, activeId: id });
+  },
+
+  closeAll: () => {
+    const state = get();
+    const tabs = closeAllTabs(state.tabs);
+    writeTabs(tabs);
+    const next = tabs[tabs.length - 1]?.id ?? null;
+    set({ tabs, activeId: next ?? state.activeId });
+    return { nextActiveId: next };
+  },
+}));

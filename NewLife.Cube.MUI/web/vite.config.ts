@@ -12,10 +12,12 @@ export default defineConfig({
   server: {
     port: 5181,
     proxy: {
-      '/Admin': { target: 'http://localhost:5000', changeOrigin: true },
-      '/Cube': { target: 'http://localhost:5000', changeOrigin: true },
-      '/Sso': { target: 'http://localhost:5000', changeOrigin: true },
-      '/api': { target: 'http://localhost:5000', changeOrigin: true },
+      '/Admin': { target: 'http://localhost:7123', changeOrigin: true },
+      '/Cube': { target: 'http://localhost:7123', changeOrigin: true },
+      '/Sso': { target: 'http://localhost:7123', changeOrigin: true },
+      '/api': { target: 'http://localhost:7123', changeOrigin: true },
+      '/Auth': { target: 'http://localhost:7123', changeOrigin: true },
+      '/Ai': { target: 'http://localhost:7123', changeOrigin: true },
     },
   },
   build: {

@@ -1,25 +1,68 @@
+/**
+ * 应用级状态：主题、侧边栏、站点品牌
+ */
 import { create } from 'zustand';
+import type { SiteConfig } from '@newlifex/cube';
+import { setSiteDefaultLanguage } from '@/i18n';
+
+const DARK_KEY = 'cube-dark-mode';
+const COLLAPSED_KEY = 'cube-sidebar-collapsed';
+
+function readFlag(key: string, fallback: boolean): boolean {
+  try {
+    const value = localStorage.getItem(key);
+    return value === null ? fallback : value === '1';
+  } catch {
+    return fallback;
+  }
+}
+
+function writeFlag(key: string, value: boolean): void {
+  try {
+    localStorage.setItem(key, value ? '1' : '0');
+  } catch {
+    /* 忽略 */
+  }
+}
 
 interface AppState {
   darkMode: boolean;
   collapsed: boolean;
   siteName: string;
   logo: string;
+  copyright: string;
+  site: SiteConfig | null;
   toggleDark: () => void;
   toggleCollapse: () => void;
-  setSiteInfo: (info: { name?: string; logo?: string }) => void;
+  setSiteInfo: (info: SiteConfig) => void;
 }
 
 export const useAppStore = create<AppState>((set) => ({
-  darkMode: false,
-  collapsed: false,
+  darkMode: readFlag(DARK_KEY, false),
+  collapsed: readFlag(COLLAPSED_KEY, false),
   siteName: '魔方管理平台',
   logo: '',
-  toggleDark: () => set((s) => ({ darkMode: !s.darkMode })),
-  toggleCollapse: () => set((s) => ({ collapsed: !s.collapsed })),
-  setSiteInfo: (info) =>
-    set((s) => ({
-      siteName: info.name ?? s.siteName,
-      logo: info.logo ?? s.logo,
-    })),
+  copyright: '',
+  site: null,
+  toggleDark: () =>
+    set((state) => {
+      const darkMode = !state.darkMode;
+      writeFlag(DARK_KEY, darkMode);
+      return { darkMode };
+    }),
+  toggleCollapse: () =>
+    set((state) => {
+      const collapsed = !state.collapsed;
+      writeFlag(COLLAPSED_KEY, collapsed);
+      return { collapsed };
+    }),
+  setSiteInfo: (info) => {
+    setSiteDefaultLanguage(info.language?.default);
+    set((state) => ({
+      site: info,
+      siteName: info.name || state.siteName,
+      logo: info.logo || state.logo,
+      copyright: info.copyright || state.copyright,
+    }));
+  },
 }));
