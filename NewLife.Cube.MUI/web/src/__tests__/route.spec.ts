@@ -1,0 +1,44 @@
+import { describe, expect, it } from 'vitest';
+import {
+  encodeAiQuery,
+  entityBasePath,
+  resolveAiTarget,
+  resolvePageKind,
+  resolveRecordId,
+  stringifyAiQuery,
+} from '@/utils/route';
+
+describe('route', () => {
+  it('去掉编辑/新增/详情动作段', () => {
+    expect(entityBasePath('/Admin/User/Edit')).toBe('/Admin/User');
+    expect(entityBasePath('/Admin/User/Detail/12')).toBe('/Admin/User');
+    expect(entityBasePath('/Admin/User/')).toBe('/Admin/User');
+    expect(entityBasePath('/')).toBe('/');
+  });
+
+  it('解析 AI 目标页面', () => {
+    expect(resolveAiTarget('/Admin/User/Edit?id=1')).toEqual({
+      area: 'Admin',
+      controller: 'User',
+      basePath: '/Admin/User',
+    });
+    expect(resolveAiTarget('/User')).toEqual({ area: '', controller: 'User', basePath: '/User' });
+  });
+
+  it('识别页面类型与记录编号', () => {
+    expect(resolvePageKind('/Admin/User/Detail/12', '')).toBe('detail');
+    expect(resolvePageKind('/Admin/User', '?id=3')).toBe('form');
+    expect(resolvePageKind('/Admin/User', '')).toBe('list');
+    expect(resolveRecordId('/Admin/User', '?id=3')).toBe(3);
+    expect(resolveRecordId('/Admin/User/Detail/12', '')).toBe(12);
+    expect(resolveRecordId('/Admin/User', '')).toBe(0);
+  });
+
+  it('序列化数组条件并编码 Base64', () => {
+    expect(stringifyAiQuery({ Q: '张三', ids: [1, 2], empty: '' })).toBe('Q=%E5%BC%A0%E4%B8%89&ids%5B0%5D=1&ids%5B1%5D=2');
+    const encoded = encodeAiQuery({ Q: '张三' });
+    const bytes = Uint8Array.from(atob(encoded), (char) => char.charCodeAt(0));
+    expect(new TextDecoder().decode(bytes)).toBe('Q=%E5%BC%A0%E4%B8%89');
+    expect(encodeAiQuery({})).toBe('');
+  });
+});

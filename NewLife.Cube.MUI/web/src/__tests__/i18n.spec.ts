@@ -1,0 +1,34 @@
+import { describe, expect, it } from 'vitest';
+import { formatMessage, normalizeLanguage, resolveSelectableLanguages, translate } from '@/i18n';
+
+describe('i18n', () => {
+  it('归一化语言代码', () => {
+    expect(normalizeLanguage('zh-CN')).toBe('zh-CN');
+    expect(normalizeLanguage('zh-Hant')).toBe('zh-TW');
+    expect(normalizeLanguage('zh_TW')).toBe('zh-TW');
+    expect(normalizeLanguage('en')).toBe('en-US');
+    expect(normalizeLanguage('fr-FR')).toBe('en-US');
+    expect(normalizeLanguage('')).toBe('en-US');
+  });
+
+  it('词条翻译与回退源文', () => {
+    expect(translate('zh-CN', '登录')).toBe('登录');
+    expect(translate('en-US', '登录')).toBe('Sign in');
+    expect(translate('en-US', '未定义词条')).toBe('未定义词条');
+  });
+
+  it('参数替换', () => {
+    expect(formatMessage('共 {{count}} 条，{{name}}', { count: 3, name: '用户' })).toBe('共 3 条，用户');
+    expect(formatMessage('{{missing}}')).toBe('{{missing}}');
+  });
+
+  it('站点语言清单与前端词典取交集', () => {
+    const options = [
+      { name: 'zh-CN', nativeName: '简体中文' },
+      { name: 'en-US', nativeName: 'English' },
+      { name: 'fr-FR', nativeName: 'Français' },
+    ];
+    expect(resolveSelectableLanguages(options).map((item) => item.value)).toEqual(['zh-CN', 'en-US']);
+    expect(resolveSelectableLanguages(null)).toHaveLength(3);
+  });
+});
