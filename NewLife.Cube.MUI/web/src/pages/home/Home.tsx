@@ -67,9 +67,14 @@ function MonitorCardBody({ points }: { points: MonitorPoint[] }) {
 
   return (
     <Box>
-      <Box component="svg" viewBox={`0 0 ${chart.width} ${chart.height}`} sx={{ width: '100%', height: 120 }}>
-        <polyline points={chart.cpuPoints} fill="none" stroke="#1976d2" strokeWidth={2} />
-        <polyline points={chart.memPoints} fill="none" stroke="#2e7d32" strokeWidth={2} />
+      <Box
+        component="svg"
+        viewBox={`0 0 ${chart.width} ${chart.height}`}
+        preserveAspectRatio="none"
+        sx={{ width: '100%', height: 120 }}
+      >
+        <polyline points={chart.cpuPoints} fill="none" stroke="#1976d2" strokeWidth={2} vectorEffect="non-scaling-stroke" />
+        <polyline points={chart.memPoints} fill="none" stroke="#2e7d32" strokeWidth={2} vectorEffect="non-scaling-stroke" />
       </Box>
       <Box sx={{ display: 'flex', gap: 2, fontSize: 12, color: 'text.secondary' }}>
         <span>CPU {latest?.cpu ?? 0}%</span>

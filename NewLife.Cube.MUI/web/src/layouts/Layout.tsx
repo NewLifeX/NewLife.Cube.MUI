@@ -789,7 +789,7 @@ export default function Layout() {
           </Menu>
         </Box>
 
-        <Box component="main" sx={{ p: 2, flexGrow: 1, minWidth: 0 }}>
+        <Box component="main" sx={{ p: 2, flexGrow: 1, minWidth: 0, width: '100%', maxWidth: 2240, mx: 'auto' }}>
           <Outlet />
         </Box>
 
