@@ -86,7 +86,8 @@ export default function Register() {
   const authLogic = useMemo(() => new AuthLogic(api, () => {}), []);
 
   const oauthToken = params.get('token') ?? params.get('oauthToken') ?? params.get('oauth_token') ?? '';
-  const isOAuth = (params.get('category') ?? '').toLowerCase() === 'oauth' && !!oauthToken;
+  // 后端未绑定回跳只带 oauthToken，不再要求额外 category=oauth
+  const isOAuth = !!oauthToken;
 
   const [config, setConfig] = useState<LoginConfig | null>(null);
   const [configLoading, setConfigLoading] = useState(true);
