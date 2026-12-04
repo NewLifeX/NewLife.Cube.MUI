@@ -1,6 +1,7 @@
 import { createCubeApi, type CubeApi, type TokenStorage } from '@newlifex/cube';
-import { getCurrentLanguage } from '@/i18n';
+import { getCurrentLanguage, t } from '@/i18n';
 import { CUBE_TOKEN_EVENT } from '@/api/tokenEvents';
+import { notify } from '@/stores/notice';
 
 /** 从 Cookie 读取指定键（localStorage 丢失时回退） */
 function readCookie(key: string): string | null {
@@ -60,6 +61,17 @@ export const api: CubeApi = createCubeApi({
     const { pathname, search } = window.location;
     if (pathname === '/login') return;
     window.location.href = `/login?redirect=${encodeURIComponent(pathname + search)}`;
+  },
+  onBusinessError(code, message) {
+    // 后端业务码 403/429 走 HTTP 200 + code，需要在这里转成用户可见反馈
+    if (code === 403) notify.error(message || t('没有访问权限'));
+    else if (code === 429) notify.warning(message || t('请求过于频繁'));
+  },
+  onResponseError(info) {
+    if (info.status === 403) notify.error(info.message || t('没有访问权限'));
+    else if (info.status === 429) notify.warning(info.message || t('请求过于频繁'));
+    else if (info.status === 503) notify.error(info.message || t('服务暂不可用'));
+    else if (info.isNetwork) notify.error(t('网络已断开'));
   },
 });
 

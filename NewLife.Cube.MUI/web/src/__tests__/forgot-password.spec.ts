@@ -1,6 +1,6 @@
 // MUI 皮肤重置密码表单校验单测：必填、长度与两次密码一致
 import { describe, expect, it } from 'vitest';
-import { FORGOT_PASSWORD_PATH, validateResetPassword, type ResetPasswordForm } from '@/utils/forgot-password';
+import { FORGOT_PASSWORD_PATH, guessChannel, validateResetPassword, type ResetPasswordForm } from '@/utils/forgot-password';
 
 function makeForm(overrides: Partial<ResetPasswordForm> = {}): ResetPasswordForm {
   return {
@@ -37,5 +37,13 @@ describe('重置密码表单校验', () => {
 
   it('找回密码入口路由固定为 /forgot-password', () => {
     expect(FORGOT_PASSWORD_PATH).toBe('/forgot-password');
+  });
+
+  it('按账号格式推断渠道', () => {
+    expect(guessChannel('a@b.com')).toBe('Mail');
+    expect(guessChannel('13800138000')).toBe('Sms');
+    expect(guessChannel('+86 138-0013-8000')).toBe('Sms');
+    expect(guessChannel('')).toBe('');
+    expect(guessChannel('stone')).toBe('');
   });
 });

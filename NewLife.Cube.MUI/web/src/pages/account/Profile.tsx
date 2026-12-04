@@ -28,6 +28,7 @@ import type { BindsResult, UserInfo } from '@newlifex/cube';
 import api from '@/api';
 import { useUserStore, logoutAndRedirect } from '@/stores/user';
 import { useConfirm } from '@/components/ConfirmProvider';
+import PageHeader from '@/components/PageHeader';
 import { notify } from '@/stores/notice';
 import { getCurrentLanguage, t } from '@/i18n';
 import { formatDate, isMinDate } from '@/utils/format';
@@ -136,13 +137,15 @@ export default function Profile() {
   const platforms = binds?.oAuthItems ?? [];
 
   return (
-    <Box sx={{ maxWidth: 860, mx: 'auto' }}>
+    <>
+      <PageHeader title={t('个人资料')} />
+      <Box sx={{ maxWidth: 860, mx: 'auto' }}>
       <Card sx={{ mb: 2 }}>
         <CardContent>
-          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} alignItems={{ xs: 'flex-start', sm: 'center' }}>
+          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ alignItems: { xs: 'flex-start', sm: 'center' } }}>
             <Avatar src={avatar} sx={{ width: 72, height: 72 }} />
             <Box sx={{ flex: 1 }}>
-              <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
+              <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
                 <Typography variant="h6">{profile?.displayName || userInfo?.displayName || t('用户')}</Typography>
                 <Chip size="small" color={profile?.online ? 'success' : 'default'} label={profile?.online ? t('在线') : t('离线')} />
                 <Chip size="small" color="primary" variant="outlined" label={roles} />
@@ -168,7 +171,7 @@ export default function Profile() {
               { label: t('登录IP'), value: profile?.lastLoginIP ?? userInfo?.lastLoginIP },
               { label: t('注册时间'), value: formatDate(profile?.registerTime ?? userInfo?.registerTime) || '—' },
             ].map((item) => (
-              <Grid key={item.label} item xs={6} sm={3}>
+              <Grid key={item.label} size={{ xs: 6, sm: 3 }}>
                 <Typography variant="caption" color="text.secondary">
                   {item.label}
                 </Typography>
@@ -187,7 +190,7 @@ export default function Profile() {
             {t('基础信息')}
           </Typography>
           <Stack spacing={2} sx={{ maxWidth: 560 }}>
-            <Stack direction="row" spacing={2} alignItems="center">
+            <Stack direction="row" spacing={2} sx={{ alignItems: 'center' }}>
               <Avatar src={avatar} sx={{ width: 48, height: 48 }} />
               <Button variant="outlined" startIcon={<Upload />} disabled={uploading} onClick={() => uploadRef.current?.click()}>
                 {t('上传头像')}
@@ -278,7 +281,7 @@ export default function Profile() {
                       <LinkIcon fontSize="small" />
                     </Avatar>
                     <Box sx={{ flex: 1, minWidth: 0 }}>
-                      <Typography variant="body2" fontWeight={600}>
+                      <Typography variant="body2" sx={{ fontWeight: 600 }}>
                         {label}
                       </Typography>
                       <Typography variant="caption" color="text.secondary">
@@ -313,6 +316,7 @@ export default function Profile() {
           )}
         </CardContent>
       </Card>
-    </Box>
+      </Box>
+    </>
   );
 }

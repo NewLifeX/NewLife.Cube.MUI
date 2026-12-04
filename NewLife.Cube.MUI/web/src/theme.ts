@@ -1,5 +1,5 @@
 import { createTheme } from '@mui/material/styles';
-import { getCurrentLanguage } from '@/i18n';
+import { getCurrentLanguage, isRtlLanguage } from '@/i18n';
 
 const PAGINATION_LABELS: Record<string, { rowsPerPage: string; next: string; previous: string; first: string; last: string }> = {
   'zh-CN': { rowsPerPage: '每页行数', next: '下一页', previous: '上一页', first: '首页', last: '末页' },
@@ -11,6 +11,7 @@ export function createAppTheme(darkMode: boolean) {
   const labels = PAGINATION_LABELS[getCurrentLanguage()] ?? PAGINATION_LABELS['en-US'];
 
   return createTheme({
+    direction: isRtlLanguage(getCurrentLanguage()) ? 'rtl' : 'ltr',
     palette: {
       mode: darkMode ? 'dark' : 'light',
       primary: { main: '#1976d2' },

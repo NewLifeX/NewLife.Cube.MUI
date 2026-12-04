@@ -7,7 +7,20 @@
  */
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Alert, Box, Button, Card, CardContent, CircularProgress, Stack, TextField, Typography } from '@mui/material';
+import {
+  Alert,
+  Box,
+  Button,
+  Card,
+  CardContent,
+  CircularProgress,
+  FormControlLabel,
+  Radio,
+  RadioGroup,
+  Stack,
+  TextField,
+  Typography,
+} from '@mui/material';
 import api from '@/api';
 import { t } from '@/i18n';
 import { notify } from '@/stores/notice';
@@ -22,6 +35,31 @@ export default function Activate() {
   const [account, setAccount] = useState(params.get('account') ?? '');
   const [code, setCode] = useState(params.get('code') ?? '');
   const [submitting, setSubmitting] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [countdown, setCountdown] = useState(0);
+
+  useEffect(() => {
+    if (countdown <= 0) return;
+    const timer = window.setTimeout(() => setCountdown((value) => value - 1), 1000);
+    return () => window.clearTimeout(timer);
+  }, [countdown]);
+
+  const resend = async () => {
+    if (!account) {
+      notify.warning(t('请输入手机号'));
+      return;
+    }
+    setSending(true);
+    try {
+      await api.user.sendActivateCode(channel, account);
+      notify.success(t('验证码已发送'));
+      setCountdown(60);
+    } catch (err) {
+      notify.error((err as Error)?.message || t('发送失败'));
+    } finally {
+      setSending(false);
+    }
+  };
 
   const token = params.get('token') ?? '';
 
@@ -93,7 +131,7 @@ export default function Activate() {
     >
       <Card sx={{ width: 440, maxWidth: '100%' }}>
         <CardContent sx={{ p: 4 }}>
-          <Typography variant="h5" fontWeight={600} textAlign="center" mb={3}>
+          <Typography variant="h5" sx={{ fontWeight: 600, textAlign: 'center', mb: 3 }}>
             {t('账号激活')}
           </Typography>
 
@@ -115,9 +153,16 @@ export default function Activate() {
                 {t('请输入验证码完成激活')}
               </Typography>
               <TextField fullWidth label={t('邮箱或手机号')} value={account} onChange={(event) => setAccount(event.target.value)} />
-              <TextField fullWidth label={t('验证码')} value={code} onChange={(event) => setCode(event.target.value)} />
+              <TextField fullWidth label={t('激活验证码')} value={code} onChange={(event) => setCode(event.target.value)} />
+              <RadioGroup row value={channel} onChange={(event) => setChannel(event.target.value)}>
+                <FormControlLabel value="Sms" control={<Radio />} label={t('短信')} />
+                <FormControlLabel value="Mail" control={<Radio />} label={t('邮件')} />
+              </RadioGroup>
               <Button variant="contained" disabled={submitting} onClick={() => void submitCode()}>
                 {t('验证')}
+              </Button>
+              <Button disabled={sending || countdown > 0} onClick={() => void resend()}>
+                {countdown > 0 ? `${countdown}s` : t('重发激活验证码')}
               </Button>
               <Button onClick={() => navigate('/login')}>{t('返回登录')}</Button>
             </Stack>

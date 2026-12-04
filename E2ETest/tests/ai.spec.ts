@@ -6,8 +6,9 @@ test.describe('AI 助手', () => {
     await mockAiEnabled(page);
     await mockAiChat(page);
     await login(page);
-    await page.goto('/School/Student');
-    await expect(page.getByRole('button', { name: '新增' })).toBeVisible();
+    await page.goto('/Admin/User');
+    await expect(page.getByRole('columnheader', { name: /名称/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: '新增' }).first()).toBeVisible();
 
     await page.getByRole('button', { name: 'AI 助手' }).click();
     await expect(page.getByText('我是 AI 助手，可以分析数据、填写表单、检查系统状态')).toBeVisible();

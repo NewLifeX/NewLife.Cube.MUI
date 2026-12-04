@@ -1,8 +1,9 @@
 /**
- * 多标签页状态（localStorage 持久化）
+ * 多标签页状态（sessionStorage 持久化）
  *
  * 标签由路由自动打开；关闭单个/关闭其他/关闭全部沿用共享包的纯函数口径。
  * 首页标签固定不可关闭；最多保留 20 个标签，超出淘汰最早的非首页标签。
+ * 使用 sessionStorage：同一标签页刷新后恢复，新开窗口保持干净会话。
  */
 import { create } from 'zustand';
 import { closeAllTabs, closeOtherTabs, closeTab, createTab, openTab, type TabItem } from '@newlifex/cube';
@@ -18,7 +19,8 @@ export function homeTab(): TabItem {
 
 function readTabs(): TabItem[] | null {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    // 兼容旧版本写入 localStorage 的标签，读取后迁移到 sessionStorage
+    const raw = sessionStorage.getItem(STORAGE_KEY) ?? localStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
     const list = JSON.parse(raw) as TabItem[];
     if (!Array.isArray(list)) return null;
@@ -33,7 +35,8 @@ function readTabs(): TabItem[] | null {
 
 function writeTabs(tabs: TabItem[]): void {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(tabs));
+    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(tabs));
+    localStorage.removeItem(STORAGE_KEY);
   } catch {
     /* 忽略 */
   }

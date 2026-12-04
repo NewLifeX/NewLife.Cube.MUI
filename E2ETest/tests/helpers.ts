@@ -13,7 +13,12 @@ export async function login(page: Page, username = ADMIN_USER, password = ADMIN_
   await expect(page).toHaveURL(/\/home/, { timeout: 20_000 });
 }
 
-/** 拦截 AI 配置，开启 AI 助手悬浮球 */
+/**
+ * 拦截 AI 配置，开启 AI 助手悬浮球
+ *
+ * 站点 `features.ai.enabled` 优先级高于 `/Cube/GetAiConfig` 的 AISwitch，
+ * 只改 GetAiConfig 时悬浮球仍被站点配置隐藏，因此两处一起放行。
+ */
 export async function mockAiEnabled(page: Page): Promise<void> {
   await page.route('**/Cube/GetAiConfig', async (route) => {
     await route.fulfill({
@@ -21,6 +26,16 @@ export async function mockAiEnabled(page: Page): Promise<void> {
       contentType: 'application/json',
       body: JSON.stringify({ code: 0, data: { aiSwitch: true, aiPrimaryColor: '#2ecc71' } }),
     });
+  });
+  await page.route('**/Cube/Site', async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    const data = body?.data ?? {};
+    body.data = {
+      ...data,
+      features: { ...(data.features ?? {}), ai: { ...(data.features?.ai ?? {}), enabled: true } },
+    };
+    await route.fulfill({ status: response.status(), contentType: 'application/json', body: JSON.stringify(body) });
   });
 }
 

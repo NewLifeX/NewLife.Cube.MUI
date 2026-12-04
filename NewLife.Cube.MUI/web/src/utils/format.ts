@@ -5,6 +5,7 @@
  * percent / money / decimal(p,s) / TimeSpan / Time / GMK / 日期时间。
  */
 import type { DataField } from '@newlifex/cube';
+import { t } from '@/i18n';
 import { timeSpanToSeconds, timeSpanUnitOfDescription } from '@newlifex/cube';
 
 /** 单元格呈现类型 */
@@ -252,7 +253,7 @@ export function formatFieldValue(value: unknown, field: DataField): string {
 
   switch (control) {
     case 'boolean':
-      return value === true || value === 'true' || value === 1 ? '是' : '否';
+      return value === true || value === 'true' || value === 1 ? t('是') : t('否');
     case 'date': {
       const custom = /^time-(.+)$/i.exec(itemType);
       if (custom) {

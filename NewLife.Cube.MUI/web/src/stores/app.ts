@@ -3,10 +3,22 @@
  */
 import { create } from 'zustand';
 import type { SiteConfig } from '@newlifex/cube';
-import { setSiteDefaultLanguage } from '@/i18n';
+import { setSiteDefaultLanguage, t } from '@/i18n';
 
 const DARK_KEY = 'cube-dark-mode';
 const COLLAPSED_KEY = 'cube-sidebar-collapsed';
+const LAYOUT_KEY = 'cube-layout-mode';
+
+export type LayoutMode = 'side' | 'top' | 'mix';
+
+function readLayout(): LayoutMode {
+  try {
+    const value = localStorage.getItem(LAYOUT_KEY);
+    return value === 'top' || value === 'mix' ? value : 'side';
+  } catch {
+    return 'side';
+  }
+}
 
 function readFlag(key: string, fallback: boolean): boolean {
   try {
@@ -28,19 +40,22 @@ function writeFlag(key: string, value: boolean): void {
 interface AppState {
   darkMode: boolean;
   collapsed: boolean;
+  layout: LayoutMode;
   siteName: string;
   logo: string;
   copyright: string;
   site: SiteConfig | null;
   toggleDark: () => void;
   toggleCollapse: () => void;
+  setLayout: (layout: LayoutMode) => void;
   setSiteInfo: (info: SiteConfig) => void;
 }
 
 export const useAppStore = create<AppState>((set) => ({
   darkMode: readFlag(DARK_KEY, false),
   collapsed: readFlag(COLLAPSED_KEY, false),
-  siteName: '魔方管理平台',
+  layout: readLayout(),
+  siteName: t('魔方管理平台'),
   logo: '',
   copyright: '',
   site: null,
@@ -56,6 +71,14 @@ export const useAppStore = create<AppState>((set) => ({
       writeFlag(COLLAPSED_KEY, collapsed);
       return { collapsed };
     }),
+  setLayout: (layout) => {
+    try {
+      localStorage.setItem(LAYOUT_KEY, layout);
+    } catch {
+      /* 忽略 */
+    }
+    set({ layout });
+  },
   setSiteInfo: (info) => {
     setSiteDefaultLanguage(info.language?.default);
     set((state) => ({

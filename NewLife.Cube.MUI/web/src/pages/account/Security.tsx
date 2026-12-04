@@ -338,7 +338,7 @@ export default function Security() {
                   <Typography variant="subtitle2" sx={{ mb: 1 }}>
                     {t('绑定 MFA')}
                   </Typography>
-                  <Stack alignItems="center" spacing={1.5}>
+                  <Stack spacing={1.5} sx={{ alignItems: 'center' }}>
                     <Box component="img" src={mfaSetup.qrCodeUri} alt="MFA" sx={{ width: 160, height: 160 }} />
                     <Alert severity="info" sx={{ width: '100%' }}>
                       {t('使用身份验证器 App 扫码，或手动输入密钥')}

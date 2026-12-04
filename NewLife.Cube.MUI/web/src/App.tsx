@@ -9,6 +9,12 @@ import DynamicPage from './pages/dynamic/DynamicPage';
 import Profile from './pages/account/Profile';
 import Security from './pages/account/Security';
 import ErrorPage from './pages/error/ErrorPage';
+import NotifyCenter from './pages/notify/NotifyCenter';
+import RolePermission from './pages/admin/RolePermission';
+import UserRole from './pages/admin/UserRole';
+import FileManager from './pages/admin/FileManager';
+import SettingsCenter from './pages/admin/SettingsCenter';
+import SpecialCenter from './pages/admin/SpecialCenter';
 
 export default function App() {
   return (
@@ -20,10 +26,21 @@ export default function App() {
       <Route path="/" element={<Layout />}>
         <Route index element={<Navigate to="/home" replace />} />
         <Route path="home" element={<Home />} />
+        <Route path="notify" element={<NotifyCenter />} />
         <Route path="profile" element={<Profile />} />
         <Route path="profile/security" element={<Security />} />
+        <Route path="admin/roles" element={<RolePermission />} />
+        <Route path="admin/users/roles" element={<UserRole />} />
+        <Route path="admin/files" element={<FileManager />} />
+        <Route path="admin/settings" element={<SettingsCenter />} />
+        <Route path="admin/special" element={<SpecialCenter />} />
+        <Route path="401" element={<ErrorPage status={401} />} />
         <Route path="403" element={<ErrorPage status={403} />} />
         <Route path="404" element={<ErrorPage status={404} />} />
+        <Route path="429" element={<ErrorPage status={429} />} />
+        <Route path="500" element={<ErrorPage status={500} />} />
+        <Route path="503" element={<ErrorPage status={503} />} />
+        <Route path="offline" element={<ErrorPage status="offline" />} />
         <Route path="*" element={<DynamicPage />} />
       </Route>
       <Route path="*" element={<ErrorPage status={404} />} />

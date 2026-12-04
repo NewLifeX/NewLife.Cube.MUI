@@ -11,12 +11,14 @@
 import type { FieldMapping } from '@newlifex/cube';
 import api from '@/api';
 
-/** 列偏好：列序与隐藏列（字段名） */
+/** 列偏好：列序、隐藏列与固定列 */
 export interface ColumnPrefs {
   /** 列序；未列出的字段按元数据原序排在后面 */
   order: string[];
   /** 隐藏列 */
   hidden: string[];
+  /** 固定列：字段名 → left/right */
+  pinned?: Record<string, 'left' | 'right'>;
 }
 
 /** 服务端页面配置的 kind，与皮肤文档约定一致 */
@@ -59,7 +61,7 @@ function saveLocalColumnPrefs(type: string, prefs: ColumnPrefs): void {
   const store = storage();
   if (!store) return;
   try {
-    store.setItem(columnPrefsKey(type), JSON.stringify({ order: prefs.order ?? [], hidden: prefs.hidden ?? [] }));
+    store.setItem(columnPrefsKey(type), JSON.stringify({ order: prefs.order ?? [], hidden: prefs.hidden ?? [], pinned: prefs.pinned ?? {} }));
   } catch {
     /* 配额不足/隐私模式：仅本次生效，不打断页面 */
   }
@@ -80,9 +82,16 @@ function normalizePrefs(raw: unknown): ColumnPrefs | null {
   if (!raw || typeof raw !== 'object') return null;
   const obj = raw as Partial<ColumnPrefs>;
   if (!Array.isArray(obj.order) && !Array.isArray(obj.hidden)) return null;
+  const pinned: Record<string, 'left' | 'right'> = {};
+  if (obj.pinned && typeof obj.pinned === 'object') {
+    for (const [key, value] of Object.entries(obj.pinned)) {
+      if (value === 'left' || value === 'right') pinned[key] = value;
+    }
+  }
   return {
     order: Array.isArray(obj.order) ? obj.order.map(String) : [],
     hidden: Array.isArray(obj.hidden) ? obj.hidden.map(String) : [],
+    pinned,
   };
 }
 
@@ -116,7 +125,7 @@ export async function loadColumnPrefs(type: string): Promise<ColumnPrefs | null>
 export async function saveColumnPrefs(type: string, prefs: ColumnPrefs): Promise<boolean> {
   saveLocalColumnPrefs(type, prefs);
   try {
-    await api.config.savePageSetting(PAGE_KIND, type, { order: prefs.order ?? [], hidden: prefs.hidden ?? [] });
+    await api.config.savePageSetting(PAGE_KIND, type, { order: prefs.order ?? [], hidden: prefs.hidden ?? [], pinned: prefs.pinned ?? {} });
     return true;
   } catch {
     return false;
@@ -131,7 +140,7 @@ export async function saveColumnPrefs(type: string, prefs: ColumnPrefs): Promise
 export async function resetColumnPrefs(type: string): Promise<boolean> {
   clearLocalColumnPrefs(type);
   try {
-    await api.config.savePageSetting(PAGE_KIND, type, { order: [], hidden: [] });
+    await api.config.savePageSetting(PAGE_KIND, type, { order: [], hidden: [], pinned: {} });
     return true;
   } catch {
     return false;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatMessage, normalizeLanguage, resolveSelectableLanguages, translate } from '@/i18n';
+import { formatMessage, isRtlLanguage, normalizeLanguage, resolveSelectableLanguages, translate } from '@/i18n';
 
 describe('i18n', () => {
   it('归一化语言代码', () => {
@@ -30,5 +30,14 @@ describe('i18n', () => {
     ];
     expect(resolveSelectableLanguages(options).map((item) => item.value)).toEqual(['zh-CN', 'en-US']);
     expect(resolveSelectableLanguages(null)).toHaveLength(3);
+  });
+
+  it('识别 RTL 语言', () => {
+    expect(isRtlLanguage('ar-SA')).toBe(true);
+    expect(isRtlLanguage('he')).toBe(true);
+    expect(isRtlLanguage('fa-IR')).toBe(true);
+    expect(isRtlLanguage('zh-CN')).toBe(false);
+    expect(isRtlLanguage('en-US')).toBe(false);
+    expect(isRtlLanguage('')).toBe(false);
   });
 });

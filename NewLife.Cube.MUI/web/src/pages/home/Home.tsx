@@ -32,6 +32,7 @@ import {
   type WorkbenchWidgetView,
 } from '@newlifex/cube';
 import api from '@/api';
+import AiDiagnoseCard from '@/components/AiDiagnoseCard';
 import { getCurrentLanguage, t } from '@/i18n';
 
 /** 个人信息卡行标签，顺序与共享视图模型一致 */
@@ -72,7 +73,7 @@ function MonitorCardBody({ points }: { points: MonitorPoint[] }) {
       </Box>
       <Box sx={{ display: 'flex', gap: 2, fontSize: 12, color: 'text.secondary' }}>
         <span>CPU {latest?.cpu ?? 0}%</span>
-        <span>内存 {latest?.memory ?? 0}%</span>
+        <span>{t('内存')} {latest?.memory ?? 0}%</span>
         {latest?.memUsed != null && latest?.memTotal ? (
           <span>
             {latest.memUsed} / {latest.memTotal} MB
@@ -130,6 +131,13 @@ export default function Home() {
     setVisibleWidgets(merged.visible);
     setHiddenWidgets(merged.hidden);
   }, [view]);
+
+  // 标签页刷新
+  useEffect(() => {
+    const onRefresh = () => void load();
+    window.addEventListener('cube:refresh', onRefresh);
+    return () => window.removeEventListener('cube:refresh', onRefresh);
+  }, [load]);
 
   const startLayoutEdit = () => {
     setLayoutEditing(true);
@@ -319,10 +327,12 @@ export default function Home() {
         </Alert>
       ) : null}
 
+      <AiDiagnoseCard />
+
       {view?.kpis.length ? (
         <Grid container spacing={2} sx={{ mb: 2 }}>
           {view.kpis.map((kpi) => (
-            <Grid key={kpi.name} item xs={12} sm={6} md={3}>
+            <Grid key={kpi.name} size={{ xs: 12, sm: 6, md: 3 }}>
               <Card
                 sx={{
                   height: '100%',
@@ -356,9 +366,7 @@ export default function Home() {
           {visibleWidgets.map((widget) => (
             <Grid
               key={widget.name}
-              item
-              xs={12}
-              md={widget.cols}
+              size={{ xs: 12, md: widget.cols }}
               draggable={layoutEditing}
               onDragStart={() => { draggingRef.current = widget.name; }}
               onDragOver={(e) => e.preventDefault()}
@@ -384,7 +392,7 @@ export default function Home() {
 
       {view && !view.hasContent ? (
         <Typography color="text.secondary" sx={{ py: 6, textAlign: 'center' }}>
-          暂无工作台数据
+          {t('暂无工作台数据')}
         </Typography>
       ) : null}
     </Box>
@@ -437,7 +445,7 @@ function WidgetContent({
         </Box>
         <Grid container spacing={1}>
           {widget.profile.rows.map((row, index) => (
-            <Grid key={row.key} item xs={6}>
+            <Grid key={row.key} size={6}>
               <Typography variant="caption" color="text.secondary">
                 {profileLabels()[index] || row.key}
               </Typography>
@@ -468,7 +476,7 @@ function WidgetContent({
     return (
       <Grid container spacing={2}>
         {sections.map((section) => (
-          <Grid key={section.title} item xs={12} sm={6}>
+          <Grid key={section.title} size={{ xs: 12, sm: 6 }}>
             <Typography variant="caption" color="text.secondary">
               {section.title}
             </Typography>

@@ -19,15 +19,27 @@ import {
   Checkbox,
   Divider,
   FormControlLabel,
+  IconButton,
   Stack,
   TextField,
   ToggleButton,
   ToggleButtonGroup,
+  Tooltip,
   Typography,
 } from '@mui/material';
-import { LockOutlined, PersonOutline, SecurityOutlined } from '@mui/icons-material';
+import {
+  Brightness4Outlined,
+  Brightness7Outlined,
+  CheckCircleOutlined,
+  LanguageOutlined,
+  LockOutlined,
+  PersonOutlined,
+  SecurityOutlined,
+} from '@mui/icons-material';
+import { useAppStore } from '@/stores/app';
 import { MfaLoginLogic, type AuthCategory, type CaptchaResult, type LoginConfig, type LoginResult, type SiteConfig } from '@newlifex/cube';
 import api from '@/api';
+import LanguageSwitch from '@/components/LanguageSwitch';
 import { useUserStore } from '@/stores/user';
 import { t } from '@/i18n';
 import { notify } from '@/stores/notice';
@@ -49,6 +61,8 @@ export default function Login() {
 
   const tenant = params.get('tenant') ?? params.get('tenantCode') ?? params.get('code') ?? undefined;
   const redirect = params.get('redirect') ?? params.get('r') ?? '/';
+  const ssoName = params.get('sso') ?? params.get('provider') ?? '';
+  const oauthCallbackToken = params.get('token') ?? params.get('oauthToken') ?? '';
 
   const [config, setConfig] = useState<LoginConfig | null>(null);
   const [siteConfig, setSiteConfig] = useState<SiteConfig | null>(null);
@@ -78,15 +92,24 @@ export default function Login() {
   const showCaptcha = !!loginCfg?.captcha;
   const showRegister = registerCfg?.enabled === true;
   const oauthProviders = config?.oauth ?? [];
-  const siteName = siteConfig?.name || '魔方管理平台';
+  const siteName = siteConfig?.name || t('魔方管理平台');
+  const darkMode = useAppStore((state) => state.darkMode);
+  const toggleDark = useAppStore((state) => state.toggleDark);
 
   useEffect(() => {
+    // OAuth/SSO 回跳未绑定：带着临时令牌进入注册补齐资料
+    if ((params.get('category') ?? '').toLowerCase() === 'oauth' && oauthCallbackToken) {
+      navigate(`/register?category=oauth&token=${encodeURIComponent(oauthCallbackToken)}`, { replace: true });
+      return;
+    }
     api.user.getLoginConfig(tenant).then((res) => setConfig(res.data)).catch(() => {});
     api.site
       .getSite(tenant)
       .then((res) => setSiteConfig(res.data))
       .catch(() => {});
-  }, [tenant]);
+    // 仅在租户/回跳参数变化时重新加载
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tenant, oauthCallbackToken]);
 
   const refreshCaptcha = useCallback(async () => {
     try {
@@ -222,31 +245,146 @@ export default function Login() {
       sx={{
         minHeight: '100vh',
         display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        p: 2,
-        background: siteConfig?.loginBackground
-          ? `center / cover no-repeat url(${siteConfig.loginBackground})`
-          : 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+        flexDirection: 'column',
+        bgcolor: 'background.default',
+        background: siteConfig?.loginBackground ? `center / cover no-repeat url(${siteConfig.loginBackground})` : undefined,
       }}
     >
-      <Card sx={{ width: 420, maxWidth: '100%', p: 1 }}>
-        <CardContent sx={{ p: { xs: 2, sm: 3 } }}>
-          <Box textAlign="center" mb={2}>
-            {siteConfig?.logo ? (
-              <Avatar src={siteConfig.logo} sx={{ width: 60, height: 60, mx: 'auto', mb: 1 }} />
-            ) : (
-              <SecurityOutlined color="primary" sx={{ fontSize: 48, mb: 1 }} />
-            )}
-            <Typography variant="h5" fontWeight={600}>
+      {/* 品牌栏：站点标识 + 语言/主题（对齐设计稿登录页 auth-header） */}
+      <Box
+        component="header"
+        sx={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 2,
+          px: { xs: 2, md: 4 },
+          py: 2,
+        }}
+      >
+        <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center', minWidth: 0 }}>
+          <Avatar
+            src={siteConfig?.logo || undefined}
+            variant="rounded"
+            sx={{ width: 38, height: 38, bgcolor: 'primary.main', borderRadius: 2.5 }}
+          >
+            <SecurityOutlined />
+          </Avatar>
+          <Box sx={{ minWidth: 0 }}>
+            <Typography variant="subtitle1" sx={{ fontWeight: 700, lineHeight: 1.3 }} noWrap>
               {siteName}
             </Typography>
-            {siteConfig?.loginTip ? (
-              <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-                {siteConfig.loginTip}
-              </Typography>
-            ) : null}
+            <Typography variant="caption" color="text.secondary" noWrap>
+              {t('MUI 皮肤 · 魔方快速开发平台')}
+            </Typography>
           </Box>
+        </Stack>
+        <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center' }}>
+          <LanguageSwitch />
+          <Tooltip title={darkMode ? t('切换浅色') : t('切换深色')}>
+            <IconButton size="small" onClick={toggleDark} aria-label={darkMode ? t('切换浅色') : t('切换深色')}>
+              {darkMode ? <Brightness7Outlined fontSize="small" /> : <Brightness4Outlined fontSize="small" />}
+            </IconButton>
+          </Tooltip>
+        </Stack>
+      </Box>
+
+      <Box
+        sx={{
+          flex: 1,
+          width: '100%',
+          maxWidth: 1280,
+          mx: 'auto',
+          px: { xs: 2, md: 4 },
+          pb: { xs: 3, md: 5 },
+          display: 'grid',
+          gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 1.15fr) minmax(360px, 440px)' },
+          gap: { xs: 2, md: 5 },
+          alignItems: 'center',
+        }}
+      >
+        {/* 品牌介绍面板（桌面端；设计稿左侧蓝色主视觉） */}
+        <Box
+          sx={{
+            display: { xs: 'none', md: 'flex' },
+            flexDirection: 'column',
+            justifyContent: 'center',
+            gap: 3,
+            minHeight: 520,
+            p: 5,
+            borderRadius: 4,
+            color: 'common.white',
+            background: 'linear-gradient(135deg, #1976d2 0%, #42a5f5 100%)',
+            boxShadow: '0 24px 60px rgba(25, 118, 210, .28)',
+            overflow: 'hidden',
+            position: 'relative',
+          }}
+        >
+          <Box
+            aria-hidden
+            sx={{
+              position: 'absolute',
+              width: 360,
+              height: 360,
+              borderRadius: '50%',
+              border: '1px solid rgba(255,255,255,.18)',
+              top: -80,
+              right: -80,
+            }}
+          />
+          <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+            <CheckCircleOutlined fontSize="small" />
+            <Typography variant="caption" sx={{ letterSpacing: '.08em', textTransform: 'uppercase', opacity: 0.9 }}>
+              {t('第三代 SPA 皮肤 · Material Design')}
+            </Typography>
+          </Stack>
+          <Typography sx={{ fontSize: 40, fontWeight: 700, lineHeight: 1.25, maxWidth: 520 }}>
+            {t('统一身份，进入你的业务工作台')}
+          </Typography>
+          <Typography sx={{ fontSize: 15, lineHeight: 1.8, opacity: 0.85, maxWidth: 520 }}>
+            {t('把登录、组织、权限、通知与附件放进同一条产品链路，不再拼接多套页面。')}
+          </Typography>
+          <Stack spacing={1.25}>
+            {[
+              t('RSA Challenge 加密与双令牌会话，401 统一回登录'),
+              t('角色 + 菜单 + 权限位三层校验，无权限按钮直接不渲染'),
+              t('界面词表 11 语，实体名与字段名由后端按 Accept-Language 下发'),
+            ].map((text) => (
+              <Stack key={text} direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+                <LanguageOutlined fontSize="small" sx={{ opacity: 0.9 }} />
+                <Typography variant="body2" sx={{ opacity: 0.92 }}>
+                  {text}
+                </Typography>
+              </Stack>
+            ))}
+          </Stack>
+          <Stack direction="row" spacing={4} sx={{ pt: 1 }}>
+            {[
+              { value: '11', label: t('界面语言') },
+              { value: '6', label: t('权限位') },
+              { value: '248px', label: t('侧栏宽度') },
+              { value: '60', label: t('功能项') },
+            ].map((item) => (
+              <Box key={item.label}>
+                <Typography sx={{ fontSize: 24, fontWeight: 700, lineHeight: 1.2 }}>{item.value}</Typography>
+                <Typography variant="caption" sx={{ opacity: 0.8 }}>
+                  {item.label}
+                </Typography>
+              </Box>
+            ))}
+          </Stack>
+        </Box>
+
+        <Card sx={{ width: '100%', maxWidth: 460, justifySelf: 'center' }}>
+          <CardContent sx={{ p: { xs: 2, sm: 3 } }}>
+            <Box sx={{ mb: 2 }}>
+              <Typography variant="h5" sx={{ fontWeight: 700 }}>
+                {t('登录')}
+              </Typography>
+              <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+                {siteConfig?.loginTip || t('使用账号密码、短信或邮箱验证码进入系统')}
+              </Typography>
+            </Box>
 
           {error ? (
             <Alert severity="error" sx={{ mb: 2 }}>
@@ -325,7 +463,7 @@ export default function Login() {
                     value={username}
                     onChange={(event) => setUsername(event.target.value)}
                     autoComplete="username"
-                    slotProps={{ input: { startAdornment: <PersonOutline fontSize="small" sx={{ mr: 1 }} /> } }}
+                    slotProps={{ input: { startAdornment: <PersonOutlined fontSize="small" sx={{ mr: 1 }} /> } }}
                   />
                   {mode === 'password' ? (
                     <TextField
@@ -411,10 +549,20 @@ export default function Login() {
             </>
           )}
 
+          {!mfaToken && !activation && ssoName ? (
+            <Alert severity="info" sx={{ mt: 2 }} action={
+              <Button color="inherit" size="small" onClick={() => startOAuth(ssoName)}>
+                {t('使用企业账号登录')}
+              </Button>
+            }>
+              {t('单点登录')}：{ssoName}
+            </Alert>
+          ) : null}
+
           {!mfaToken && !activation && oauthProviders.length ? (
             <>
-              <Divider sx={{ my: 2 }}>{t('第三方登录')}</Divider>
-              <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap justifyContent="center">
+              <Divider sx={{ my: 2 }}>{t('使用第三方账号登录')}</Divider>
+              <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap', justifyContent: 'center' }}>
                 {oauthProviders.map((provider) => (
                   <Button
                     key={provider.name}
@@ -429,8 +577,9 @@ export default function Login() {
               </Stack>
             </>
           ) : null}
-        </CardContent>
-      </Card>
+          </CardContent>
+        </Card>
+      </Box>
     </Box>
   );
 }

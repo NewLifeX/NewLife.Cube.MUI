@@ -1,4 +1,4 @@
-# NewLife.Cube.MUI - React 19 + MUI 6 + Vite 6 skin for NewLife.Cube
+# NewLife.Cube.MUI - React 19 + MUI 9 + Vite 8 skin for NewLife.Cube
 
 ![GitHub License](https://img.shields.io/github/license/NewLifeX/NewLife.Cube.MUI?logo=github)
 ![Nuget Downloads](https://img.shields.io/nuget/dt/newlife.cube.mui?logo=nuget)
@@ -10,7 +10,7 @@
 🌐 [简体中文](README.zh-CN.md) | [繁體中文](README.zh-TW.md) | [Español](README.es.md) | [Deutsch](README.de.md) | [日本語](README.ja.md) | [Français](README.fr.md) | [Português](README.pt.md) | [Русский](README.ru.md) | [한국어](README.ko.md) | [العربية](README.ar.md)
 <!-- lang:end -->
 
-The **MUI skin** for the third-generation Web API front end of Cube (NewLife.Cube), delivered as a standalone NuGet package and repository. Built with **React 19 + MUI 6 + Vite 6**, it renders metadata-driven lists and forms and follows the Cube skin design specification.
+The **MUI skin** for the third-generation Web API front end of Cube (NewLife.Cube), delivered as a standalone NuGet package and repository. Built with **React 19 + MUI 9 + Vite 8**, it renders metadata-driven lists and forms and follows the Cube skin design specification.
 
 **Contents**: [Highlights](#highlights) · [Screenshots](#screenshots) · [Documentation](#documentation) · [Quick Start](#quick-start) · [Local Development](#local-development) · [Build and Test](#build-and-test) · [Release](#release) · [Related repositories](#related-repositories) · [Ecosystem Map](#ecosystem-map) · [Team](#team) · [License](#license)
 
@@ -156,7 +156,7 @@ Default login: `admin/admin`; the first user becomes administrator.
 | NaiveUI | Vue 3 + Naive UI | [NewLife.Cube.NaiveUI](https://github.com/NewLifeX/NewLife.Cube.NaiveUI) |
 | Vuetify | Vue 3 + Vuetify 3 | [NewLife.Cube.Vuetify](https://github.com/NewLifeX/NewLife.Cube.Vuetify) |
 | TDesign | Vue 3 + TDesign | [NewLife.Cube.TDesign](https://github.com/NewLifeX/NewLife.Cube.TDesign) |
-| MUI | React 19 + MUI 6 | [NewLife.Cube.MUI](https://github.com/NewLifeX/NewLife.Cube.MUI) |
+| MUI | React 19 + MUI 9 | [NewLife.Cube.MUI](https://github.com/NewLifeX/NewLife.Cube.MUI) |
 | Shadcn | React 19 + Radix UI + Tailwind CSS 4 | [NewLife.Cube.Shadcn](https://github.com/NewLifeX/NewLife.Cube.Shadcn) |
 | Angular | Angular 19 + NG-ZORRO | [NewLife.Cube.Angular](https://github.com/NewLifeX/NewLife.Cube.Angular) |
 | Svelte | SvelteKit 2 + Svelte 5 + Tailwind CSS 4 | [NewLife.Cube.Svelte](https://github.com/NewLifeX/NewLife.Cube.Svelte) |

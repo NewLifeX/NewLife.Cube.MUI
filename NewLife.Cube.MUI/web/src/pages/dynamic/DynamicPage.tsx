@@ -20,12 +20,15 @@ import {
   DialogContent,
   DialogTitle,
   Divider,
+  Grid,
   IconButton,
+  LinearProgress,
   ListItemIcon,
   ListItemText,
   Menu,
   MenuItem as MuiMenuItem,
   Paper,
+  Skeleton,
   Stack,
   Table,
   TableBody,
@@ -38,6 +41,9 @@ import {
   Toolbar,
   Tooltip,
   Typography,
+  useMediaQuery,
+  type SxProps,
+  type Theme,
 } from '@mui/material';
 import {
   Add,
@@ -67,16 +73,24 @@ import {
 } from '@newlifex/cube';
 import api from '@/api';
 import FieldInput from '@/components/FieldInput';
+import PageHeader, { type PagePermissionHint } from '@/components/PageHeader';
 import ColumnSetting from '@/components/ColumnSetting';
+import { findMenuTitle, flattenMenus } from '@/utils/menuSearch';
 import ConfigPage from '@/pages/config/ConfigPage';
+import ErrorPage from '@/pages/error/ErrorPage';
 import { useConfirm } from '@/components/ConfirmProvider';
 import { usePageStore } from '@/hooks/usePageStore';
 import { useUserStore } from '@/stores/user';
 import { applyColumnPrefs, filterVisibleFields, loadColumnPrefs, type ColumnPrefs } from '@/utils/columnPrefs';
 import { buildTreeRows, detectTreeField, type TreeRow } from '@/utils/treeData';
 import { formatFieldValue, resolveCellControl } from '@/utils/format';
-import { validateFormFields } from '@/utils/form';
+import { coerceFormValues, validateFormFields } from '@/utils/form';
 import { blobExt, dateStamp, downloadBlob } from '@/utils/download';
+import { downloadImportErrorCsv, readApiEnvelope, readImportReport, type ImportReport } from '@/utils/importReport';
+import { attachmentUrl, isImagePath } from '@/utils/upload';
+import { getFieldRenderer } from '@/utils/fieldRenderers';
+import { resolveMenuIcon } from '@/utils/icon';
+import { renderMarkdown } from '@/utils/markdown';
 import { setAiListQuery } from '@/utils/route';
 import { notify } from '@/stores/notice';
 import { t } from '@/i18n';
@@ -118,6 +132,11 @@ export default function DynamicPage() {
   const store = usePageStore(type);
   const confirm = useConfirm();
   const userInfo = useUserStore((state) => state.userInfo);
+  const menus = useUserStore((state) => state.menus);
+  const pageTitle = useMemo(
+    () => findMenuTitle(flattenMenus(menus), location.pathname) || location.pathname.split('/').filter(Boolean).pop() || '',
+    [menus, location.pathname],
+  );
 
   const listFieldsRaw = store((state) => state.listFields);
   const searchFields = store((state) => state.searchFields);
@@ -127,6 +146,7 @@ export default function DynamicPage() {
   const pkField = store((state) => state.pkField);
   const data = store((state) => state.tableData);
   const statData = store((state) => state.statData);
+  const loading = store((state) => state.loading);
   const formLoading = store((state) => state.formLoading);
   const pagination = store((state) => state.pagination);
   const pageSetting = store((state) => state.pageSetting);
@@ -156,9 +176,14 @@ export default function DynamicPage() {
   const [editId, setEditId] = useState<string | number | null>(null);
   const [form, setForm] = useState<Record<string, unknown>>({});
   const [formError, setFormError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [formDirty, setFormDirty] = useState(false);
   const [pageError, setPageError] = useState('');
+  const [listError, setListError] = useState('');
   const [detailOpen, setDetailOpen] = useState(false);
   const [detailData, setDetailData] = useState<Record<string, unknown>>({});
+  const [searchExpanded, setSearchExpanded] = useState(false);
+  const [importResult, setImportResult] = useState<{ ok: boolean; message: string; report: ImportReport | null } | null>(null);
 
   const importRef = useRef<HTMLInputElement>(null);
   const chartRefs = useRef<Array<HTMLDivElement | null>>([]);
@@ -173,11 +198,20 @@ export default function DynamicPage() {
       try {
         await store.getState().loadFields();
       } catch (error) {
-        setPageError((error as Error)?.message || t('页面暂不支持'));
-        notify.error((error as Error)?.message || t('页面暂不支持'));
+        const status = (error as { response?: { status?: number } })?.response?.status;
+        const message = status === 404 ? t('无可用元数据') : (error as Error)?.message || t('页面暂不支持');
+        setPageError(message);
+        if (status !== 404) notify.error(message);
         return;
       }
       if (cancelled) return;
+      {
+        const loaded = store.getState();
+        if (!loaded.listFields.length && !loaded.editFields.length && !loaded.addFields.length) {
+          setPageError(t('无可用元数据'));
+          return;
+        }
+      }
 
       const stored = await loadColumnPrefs(type);
       if (cancelled) return;
@@ -195,7 +229,11 @@ export default function DynamicPage() {
 
       const tree = detectTreeField(current.listFields, current.pkField);
       current.setPagination(1, tree ? 1000 : current.pagination.pageSize);
-      await current.loadData(initial);
+      try {
+        await current.loadData(initial);
+      } catch (error) {
+        if (!cancelled) setListError((error as Error)?.message || t('加载失败'));
+      }
     };
     void run();
     return () => {
@@ -213,6 +251,16 @@ export default function DynamicPage() {
     // 仅在用户身份变化时重算权限
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userInfo?.id, userInfo?.isSystemAdmin, userInfo?.permission]);
+
+  // 标签页刷新：重新拉取当前列表
+  useEffect(() => {
+    const onRefresh = () => {
+      void store.getState().loadData(withSort(searchParams));
+    };
+    window.addEventListener('cube:refresh', onRefresh);
+    return () => window.removeEventListener('cube:refresh', onRefresh);
+    // withSort/searchParams 变化时重新绑定
+  }, [store, searchParams, fixedParams, sortField, sortDesc]);
 
   // 列偏好应用
   const allFields = useMemo(() => applyColumnPrefs(listFieldsRaw, prefs), [listFieldsRaw, prefs]);
@@ -273,6 +321,34 @@ export default function DynamicPage() {
     [addFields],
   );
 
+  const activeFormFields = dialogMode === 'edit' ? (editFields.length ? editFields : createFields) : createFields;
+
+  // 表单按 Category 分组；preset 可指定 columns 与 groupBy
+  const formColumns = preset?.form?.columns ?? 2;
+  // 弹窗栅格：≥1200 三列、960~1200 两列、<960 单列
+  const threeColumns = useMediaQuery('(min-width:1200px)');
+  const twoColumns = useMediaQuery('(min-width:960px)');
+  const formGroups = useMemo(() => {
+    const map = new Map<string, FieldMapping[]>();
+    for (const field of activeFormFields) {
+      const key = field.field.category || t('常规');
+      map.set(key, [...(map.get(key) ?? []), field]);
+    }
+    return [...map.entries()];
+  }, [activeFormFields]);
+
+  const isWideWidget = (mapping: FieldMapping) =>
+    ['textarea', 'code', 'html', 'markdown', 'json', 'image', 'file', 'area', 'timeSpan'].includes(mapping.widget);
+
+  // 搜索条件过多时折叠（C-02）
+  const visibleSearchFields = searchExpanded ? searchFields : searchFields.slice(0, 6);
+
+  // 批量化自定义操作：需要选中行的 toolbar 项
+  const batchItems = (toolbar ?? []).filter(
+    (item) => item.requiresSelection || (item.include ?? []).some((key) => key.toLowerCase() === 'keys'),
+  );
+  const toolbarItems = (toolbar ?? []).filter((item) => !batchItems.includes(item));
+
   // AI 填表：cube:ai-fill-form
   useEffect(() => {
     const onFill = (event: Event) => {
@@ -318,7 +394,12 @@ export default function DynamicPage() {
   );
 
   const reload = useCallback(async () => {
-    await store.getState().loadData(withSort(searchParams));
+    setListError('');
+    try {
+      await store.getState().loadData(withSort(searchParams));
+    } catch (error) {
+      setListError((error as Error)?.message || t('加载失败'));
+    }
   }, [searchParams, store, withSort]);
 
   const applySearch = useCallback(() => {
@@ -352,6 +433,8 @@ export default function DynamicPage() {
 
   // 导出：axios 携带令牌获取文件流；携带当前搜索与排序，后端据此全量导出
   const handleExport = async (format: string) => {
+    // 关闭高级菜单，否则 MUI Popover 会把页面其余节点标记 aria-hidden，后续交互不可达
+    setAdvancedAnchor(null);
     try {
       const response = await api.client.get(`${type}/export`, {
         params: { format, ...withSort(searchParams) },
@@ -371,11 +454,19 @@ export default function DynamicPage() {
     event.target.value = '';
     if (!file) return;
     try {
-      await store.getState().importFile(file);
-      notify.success(t('导入成功'));
+      const res = await store.getState().importFile(file);
+      const envelope = readApiEnvelope(res);
+      const report = readImportReport(res);
+      const message = envelope?.message || (res as { message?: string }).message || t('导入成功');
+      setImportResult({ ok: true, message, report });
+      if (report && report.failed > 0) notify.warning(message);
+      else notify.success(message);
       void reload();
     } catch (error) {
-      notify.error((error as Error)?.message || t('导入失败'));
+      const envelope = readApiEnvelope((error as { response?: unknown })?.response) ?? readApiEnvelope(error);
+      const message = envelope?.message || (error as Error)?.message || t('导入文件解析失败');
+      notify.error(message);
+      setImportResult({ ok: false, message, report: readImportReport((error as { response?: unknown })?.response) });
     }
   };
 
@@ -403,11 +494,14 @@ export default function DynamicPage() {
 
   const handleDevelop = async (act: string) => {
     setAdvancedAnchor(null);
-    if (act === 'Clear') {
+    if (act === 'Clear' || act === 'Restore') {
       const ok = await confirm({
-        title: t('清空数据表'),
-        content: t('确定删除数据表所有数据并不可恢复？确认清空？'),
-        okText: t('清空'),
+        title: act === 'Clear' ? t('清空数据表') : t('还原备份'),
+        content:
+          act === 'Clear'
+            ? t('确定删除数据表所有数据并不可恢复？确认清空？')
+            : t('确定从最近备份还原数据吗？当前数据会被覆盖。'),
+        okText: act === 'Clear' ? t('清空') : t('还原'),
         danger: true,
       });
       if (!ok) return;
@@ -472,6 +566,8 @@ export default function DynamicPage() {
     setEditId(null);
     setForm({});
     setFormError('');
+    setFieldErrors({});
+    setFormDirty(false);
     setDialogOpen(true);
   };
 
@@ -481,6 +577,8 @@ export default function DynamicPage() {
     setDialogMode('edit');
     setEditId(id);
     setFormError('');
+    setFieldErrors({});
+    setFormDirty(false);
     try {
       const detail = await store.getState().getDetail<Record<string, unknown>>(id);
       setForm(normalizeModel(detail, fields));
@@ -507,20 +605,33 @@ export default function DynamicPage() {
     const fields = dialogMode === 'edit' ? (editFields.length ? editFields : createFields) : createFields;
     const errors = validateFormFields(fields, form);
     if (errors.length) {
+      const map: Record<string, string> = {};
+      for (const item of errors) {
+        const name = (item as { field?: string }).field;
+        if (name) map[name] = item.message;
+      }
+      setFieldErrors(map);
       setFormError(errors.map((item) => item.message).join('；'));
       return;
     }
     setFormError('');
+    setFieldErrors({});
     try {
-      const payload = { ...form } as Record<string, unknown>;
+      const payload = coerceFormValues(fields, form) as Record<string, unknown>;
       if (dialogMode === 'edit' && editId !== null) payload[pkField] = editId;
       if (dialogMode === 'edit') await store.getState().update(payload);
       else await store.getState().add(payload);
       notify.success(dialogMode === 'edit' ? t('更新成功') : t('新增成功'));
+      setFormDirty(false);
       setDialogOpen(false);
       void reload();
     } catch (error) {
-      const fieldErrors = (error as { fieldErrors?: Array<{ message: string }> })?.fieldErrors;
+      const fieldErrors = (error as { fieldErrors?: Array<{ field: string; message: string }> })?.fieldErrors;
+      if (fieldErrors?.length) {
+        const map: Record<string, string> = {};
+        for (const item of fieldErrors) map[item.field] = item.message;
+        setFieldErrors(map);
+      }
       setFormError(
         fieldErrors?.length ? fieldErrors.map((item) => item.message).join('；') : (error as Error)?.message || t('保存失败'),
       );
@@ -569,6 +680,30 @@ export default function DynamicPage() {
     }
   };
 
+  /** 批量启用/停用：POST {type}/enableSelect|disableSelect，主键放 keys */
+  const batchEnable = async (enable: boolean) => {
+    if (!selected.length) return;
+    const ok = await confirm({
+      title: enable
+        ? t('确认启用选中的 {{count}} 条数据吗？', { count: selected.length })
+        : t('确认停用选中的 {{count}} 条数据吗？', { count: selected.length }),
+      okText: t('确定'),
+      danger: !enable,
+    });
+    if (!ok) return;
+    try {
+      const res = await api.client.post(`${type}/${enable ? 'enableSelect' : 'disableSelect'}`, null, {
+        params: { keys: selected.join(',') },
+      });
+      const message = (res.data as { message?: string })?.message;
+      notify.success(message || (enable ? t('批量启用成功') : t('批量停用成功')));
+      setSelected([]);
+      void reload();
+    } catch (error) {
+      notify.error((error as Error)?.message || t('操作失败'));
+    }
+  };
+
   const changeView = (next: ViewMode) => {
     setView(next);
     if (next === 'chart') void store.getState().loadChart();
@@ -582,15 +717,33 @@ export default function DynamicPage() {
     [listFieldsRaw],
   );
 
+  /** 批量启用/停用入口：实体含 Enable 字段且有修改权限 */
+  const canBatchEnable = useMemo(
+    () => canEdit && listFieldsRaw.some((field) => field.field.name.toLowerCase() === 'enable'),
+    [canEdit, listFieldsRaw],
+  );
+
   // 配置页：无列表字段但有编辑表单时按 ConfigController 渲染
   const isConfigPage = !listFieldsRaw.length && (editFields.length > 0 || addFields.length > 0);
   if (isConfigPage) return <ConfigPage type={type} />;
 
   if (pageError && !listFieldsRaw.length) {
     return (
-      <Alert severity="warning" action={<Button onClick={() => window.location.reload()}>{t('重试')}</Button>}>
-        {`${t('该页面暂不支持当前皮肤，请返回工作台。')}${pageError ? `（${pageError}）` : ''}`}
-      </Alert>
+      <ErrorPage
+        status="meta"
+        page={type}
+        message={`${pageError === t('无可用元数据') ? '' : `${pageError} · `}GET ${type}/meta`}
+        onRetry={() => window.location.reload()}
+      />
+    );
+  }
+
+  if (!listFieldsRaw.length && !searchFields.length && !addFields.length && !editFields.length) {
+    return (
+      <Box>
+        <Skeleton variant="rounded" height={56} sx={{ mb: 2 }} />
+        <Skeleton variant="rounded" height={360} />
+      </Box>
     );
   }
 
@@ -598,11 +751,35 @@ export default function DynamicPage() {
   const selectableIds = data.map((row) => getFieldValue(row, pkField) as string | number).filter((id) => id !== undefined);
   const allSelected = selectableIds.length > 0 && selected.length === selectableIds.length;
 
+  const pinnedSx = (name: string): SxProps<Theme> => {
+    const side = prefs?.pinned?.[name];
+    if (!side) return {};
+    return {
+      position: 'sticky',
+      [side]: 0,
+      zIndex: 3,
+      bgcolor: 'background.paper',
+    } as SxProps<Theme>;
+  };
+
+  const classColor = (name?: string) => {
+    const text = (name || '').toLowerCase();
+    if (text.includes('danger') || text.includes('error')) return 'error.main';
+    if (text.includes('success') || text.includes('green')) return 'success.main';
+    if (text.includes('warning') || text.includes('orange')) return 'warning.main';
+    if (text.includes('info') || text.includes('blue')) return 'info.main';
+    if (text.includes('muted') || text.includes('gray') || text.includes('grey')) return 'text.secondary';
+    return undefined;
+  };
+
   const renderCell = (row: Record<string, unknown>, mapping: FieldMapping) => {
     const field = mapping.field;
     const value = field.valueField
       ? (getFieldValue(row, field.valueField) ?? getFieldValue(row, field.name))
       : getFieldValue(row, field.name);
+
+    const custom = getFieldRenderer(field.view);
+    if (custom) return custom(value, field, row);
 
     if (field.dataSource && Object.keys(field.dataSource).length) {
       return String(field.dataSource[String(value ?? '')] ?? value ?? '');
@@ -642,7 +819,29 @@ export default function DynamicPage() {
       return <Chip size="small" label={yes ? t('是') : t('否')} color={yes ? 'success' : 'default'} />;
     }
     if (control === 'image' && value) {
-      return <Avatar src={String(value)} variant="rounded" sx={{ width: 28, height: 28 }} />;
+      return (
+        <Avatar
+          src={attachmentUrl(String(value))}
+          variant="rounded"
+          sx={{ width: 28, height: 28, cursor: 'zoom-in' }}
+          onClick={() => window.open(attachmentUrl(String(value)), '_blank', 'noopener')}
+        />
+      );
+    }
+    if (control === 'file' && value) {
+      return (
+        <Box component="a" href={attachmentUrl(String(value))} target="_blank" rel="noopener noreferrer" sx={{ color: 'primary.main' }}>
+          {String(value).split('/').pop()}
+        </Box>
+      );
+    }
+    if (control === 'icon' && value) {
+      const Icon = resolveMenuIcon(String(value));
+      return (
+        <Tooltip title={String(value)}>
+          <Icon fontSize="small" />
+        </Tooltip>
+      );
     }
     if (control === 'color' && value) {
       return (
@@ -652,15 +851,31 @@ export default function DynamicPage() {
         </Box>
       );
     }
-    const text = formatFieldValue(value, field);
-    if (field.maxWidth && text.length > field.maxWidth) {
-      return (
-        <Tooltip title={text}>
-          <span>{`${text.slice(0, field.maxWidth)}…`}</span>
+    const rawText = formatFieldValue(value, field);
+    const text = field.maxWidth && rawText.length > field.maxWidth ? `${rawText.slice(0, field.maxWidth)}…` : rawText;
+    const color = classColor(field.class);
+    const content =
+      mapping.widget === 'html' || mapping.widget === 'markdown' ? (
+        <Tooltip title={rawText}>
+          <span>{text || '—'}</span>
         </Tooltip>
+      ) : field.maxWidth && rawText.length > field.maxWidth ? (
+        <Tooltip title={rawText}>
+          <span>{text}</span>
+        </Tooltip>
+      ) : (
+        text
       );
-    }
-    return text;
+    return color ? <Box component="span" sx={{ color }}>{content}</Box> : content;
+  };
+
+  const rowStyle = (row: Record<string, unknown>) => {
+    const key = Object.keys(row).find((name) => /^(rowcolor|rowbg|rowstyle)$/i.test(name));
+    const value = key ? String(row[key] ?? '') : '';
+    if (!value) return {};
+    if (/^#|^rgb|^hsl/i.test(value)) return { bgcolor: value };
+    const color = classColor(value);
+    return color ? { bgcolor: color, color: 'common.white' } : {};
   };
 
   const actionCell = (row: Record<string, unknown>, deleted: boolean) => (
@@ -709,6 +924,7 @@ export default function DynamicPage() {
           key={key}
           hover
           selected={selected.includes(id)}
+          sx={rowStyle(row)}
           onDoubleClick={() => pageSetting?.enableTableDoubleClick !== false && void openEdit(row)}
         >
           {selectionEnabled ? (
@@ -725,7 +941,11 @@ export default function DynamicPage() {
             <TableCell
               key={mapping.field.name}
               align={resolveColumnAlign(mapping.field)}
-              sx={{ width: resolveColumnWidth(mapping.field), minWidth: resolveColumnWidth(mapping.field) }}
+              sx={{
+                width: resolveColumnWidth(mapping.field),
+                minWidth: resolveColumnWidth(mapping.field),
+                ...(pinnedSx(mapping.field.name) as object),
+              }}
             >
               {index === 0 ? (
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, pl: level * 2 }}>
@@ -762,14 +982,67 @@ export default function DynamicPage() {
       return isExpanded && children.length ? [main, ...renderTreeRows(children, level + 1)] : [main];
     });
 
+  const requestCloseDialog = async () => {
+    if (formDirty) {
+      const ok = await confirm({
+        title: t('未保存的修改'),
+        content: t('确定关闭并放弃未保存的修改吗？'),
+        okText: t('放弃修改'),
+        cancelText: t('继续编辑'),
+        danger: true,
+      });
+      if (!ok) return;
+    }
+    setDialogOpen(false);
+  };
+
+  const renderFormField = (mapping: FieldMapping) => {
+    const field = mapping.field;
+    return (
+      <FieldInput
+        key={field.name}
+        mapping={mapping}
+        value={form[field.name] ?? ''}
+        onChange={(value) => {
+          setFormDirty(true);
+          setFieldErrors((prev) => (prev[field.name] ? { ...prev, [field.name]: '' } : prev));
+          setForm((prev) => ({ ...prev, [field.name]: value }));
+        }}
+        label={field.displayName || field.name}
+        context={{ type, recordId: dialogMode === 'edit' ? editId : null }}
+        error={fieldErrors[field.name]}
+      />
+    );
+  };
+
+  const permissionHints: PagePermissionHint[] = [
+    { label: t('查看'), code: '0x01', granted: !canEdit || !!pageSetting?.isReadOnly },
+    { label: t('新增'), code: '0x02', granted: canAdd },
+    { label: t('编辑'), code: '0x04', granted: canEdit },
+    { label: t('删除'), code: '0x08', granted: canDelete },
+    { label: t('导出'), code: '0x20', granted: canExport },
+  ];
+
   return (
     <Box>
+      <PageHeader
+        title={pageTitle}
+        description={pagination.totalCount > 0 ? t('共 {{count}} 条', { count: pagination.totalCount }) : undefined}
+        permissions={permissionHints}
+        extra={
+          canAdd ? (
+            <Button variant="contained" startIcon={<Add />} onClick={openAdd}>
+              {t('新增')}
+            </Button>
+          ) : undefined
+        }
+      />
       {/* 搜索区 */}
       {searchFields.length ? (
         <Card sx={{ mb: 2 }}>
           <CardContent sx={{ py: 1.5, '&:last-child': { pb: 1.5 } }}>
-            <Stack direction="row" spacing={1.5} flexWrap="wrap" useFlexGap alignItems="center">
-              {searchFields.map((mapping) => {
+            <Stack direction="row" spacing={1.5} useFlexGap sx={{ flexWrap: 'wrap', alignItems: 'center' }}>
+              {visibleSearchFields.map((mapping) => {
                 const field = mapping.field;
                 const values = [field.name, ...(field.kind === 'range' && field.end ? [field.end] : [])];
                 return values.map((name, index) => (
@@ -779,9 +1052,10 @@ export default function DynamicPage() {
                       value={searchForm[name] ?? ''}
                       onChange={(value) => setSearchForm((prev) => ({ ...prev, [name]: value }))}
                       label={`${field.displayName || field.name}${
-                        values.length > 1 ? (index === 0 ? '（起）' : '（止）') : ''
+                        values.length > 1 ? (index === 0 ? `（${t('起')}）` : `（${t('止')}）`) : ''
                       }`}
                       size="small"
+                      mode="search"
                     />
                   </Box>
                 ));
@@ -790,9 +1064,20 @@ export default function DynamicPage() {
                 {t('搜索')}
               </Button>
               <Button onClick={resetSearch}>{t('重置')}</Button>
+              {searchFields.length > 6 ? (
+                <Button size="small" onClick={() => setSearchExpanded((value) => !value)}>
+                  {searchExpanded ? t('收起条件') : `${t('更多条件')} (${searchFields.length - 6})`}
+                </Button>
+              ) : null}
             </Stack>
           </CardContent>
         </Card>
+      ) : null}
+
+      {listError ? (
+        <Alert severity="error" sx={{ mb: 2 }} action={<Button size="small" onClick={() => void reload()}>{t('重试')}</Button>}>
+          {listError}
+        </Alert>
       ) : null}
 
       {/* 工具栏 */}
@@ -813,19 +1098,17 @@ export default function DynamicPage() {
           </IconButton>
         </Tooltip>
 
-        {(toolbar ?? []).map((item) => {
-          const needKeys = item.requiresSelection || (item.include ?? []).some((key) => key.toLowerCase() === 'keys');
-          const disabled = needKeys && !selected.length;
+        {(toolbarItems ?? []).map((item) => {
           if (item.kind === 'link') {
             return (
-              <Button key={item.name} href={item.url || '#'} target={item.target || '_self'} disabled={disabled}>
+              <Button key={item.name} href={item.url || '#'} target={item.target || '_self'}>
                 {item.displayName || item.name}
               </Button>
             );
           }
           if (item.kind === 'upload') {
             return (
-              <Button key={item.name} component="label" disabled={disabled}>
+              <Button key={item.name} component="label">
                 {item.displayName || item.name}
                 <input
                   type="file"
@@ -841,7 +1124,7 @@ export default function DynamicPage() {
             );
           }
           return (
-            <Button key={item.name} disabled={disabled} onClick={() => void handleMetaAction(item)}>
+            <Button key={item.name} onClick={() => void handleMetaAction(item)}>
               {item.displayName || item.name}
             </Button>
           );
@@ -916,6 +1199,39 @@ export default function DynamicPage() {
         <input ref={importRef} type="file" hidden accept=".xls,.xlsx,.csv,.json,.zip" onChange={handleImportFile} />
       </Toolbar>
 
+      {/* 批量操作条（C-10） */}
+      {selected.length ? (
+        <Paper sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 1.5, py: 0.75, mb: 1, flexWrap: 'wrap' }}>
+          <Typography variant="body2" sx={{ fontWeight: 600 }}>
+            {t('已选择 {{count}} 项', { count: selected.length })}
+          </Typography>
+          {canDelete ? (
+            <Button size="small" color="error" startIcon={<Delete />} onClick={() => void deleteSelected()}>
+              {t('删除选中')}
+            </Button>
+          ) : null}
+          {canBatchEnable ? (
+            <>
+              <Button size="small" onClick={() => void batchEnable(true)}>
+                {t('批量启用')}
+              </Button>
+              <Button size="small" color="warning" onClick={() => void batchEnable(false)}>
+                {t('批量停用')}
+              </Button>
+            </>
+          ) : null}
+          {batchItems.map((item) => (
+            <Button key={item.name} size="small" onClick={() => void handleMetaAction(item)}>
+              {item.displayName || item.name}
+            </Button>
+          ))}
+          <Box sx={{ flexGrow: 1 }} />
+          <Button size="small" onClick={() => setSelected([])}>
+            {t('取消选择')}
+          </Button>
+        </Paper>
+      ) : null}
+
       {view === 'chart' ? (
         <Card>
           <CardContent>
@@ -958,7 +1274,12 @@ export default function DynamicPage() {
                     <TableCell
                       key={field.name}
                       align={resolveColumnAlign(field)}
-                      sx={{ width: resolveColumnWidth(field), minWidth: resolveColumnWidth(field), whiteSpace: 'nowrap' }}
+                      sx={{
+                        width: resolveColumnWidth(field),
+                        minWidth: resolveColumnWidth(field),
+                        whiteSpace: 'nowrap',
+                        ...(pinnedSx(field.name) as object),
+                      }}
                     >
                       {isSortable(mapping) ? (
                         <TableSortLabel
@@ -990,6 +1311,7 @@ export default function DynamicPage() {
                         key={id}
                         hover
                         selected={selected.includes(id)}
+                        sx={rowStyle(row)}
                         onDoubleClick={() => pageSetting?.enableTableDoubleClick !== false && void openEdit(row)}
                       >
                         {selectionEnabled ? (
@@ -1008,7 +1330,11 @@ export default function DynamicPage() {
                           <TableCell
                             key={mapping.field.name}
                             align={resolveColumnAlign(mapping.field)}
-                            sx={{ width: resolveColumnWidth(mapping.field), minWidth: resolveColumnWidth(mapping.field) }}
+                            sx={{
+                              width: resolveColumnWidth(mapping.field),
+                              minWidth: resolveColumnWidth(mapping.field),
+                              ...(pinnedSx(mapping.field.name) as object),
+                            }}
                           >
                             {renderCell(row, mapping)}
                           </TableCell>
@@ -1017,14 +1343,30 @@ export default function DynamicPage() {
                       </TableRow>
                     );
                   })}
-              {!data.length ? (
+              {loading ? (
                 <TableRow>
-                  <TableCell
-                    colSpan={visibleFields.length + (selectionEnabled ? 1 : 0) + 1}
-                    align="center"
-                    sx={{ py: 6, color: 'text.secondary' }}
-                  >
-                    {t('暂无数据')}
+                  <TableCell colSpan={visibleFields.length + (selectionEnabled ? 1 : 0) + 1} sx={{ py: 0 }}>
+                    <LinearProgress />
+                  </TableCell>
+                </TableRow>
+              ) : null}
+              {!data.length && !loading ? (
+                <TableRow>
+                  <TableCell colSpan={visibleFields.length + (selectionEnabled ? 1 : 0) + 1} align="center" sx={{ py: 6 }}>
+                    <Stack spacing={1} sx={{ alignItems: 'center' }}>
+                      <Typography color="text.secondary">
+                        {Object.keys(searchParams).length ? t('没有匹配的数据') : t('没有数据，点击新增创建第一条记录')}
+                      </Typography>
+                      {Object.keys(searchParams).length ? (
+                        <Button size="small" onClick={resetSearch}>
+                          {t('清除条件')}
+                        </Button>
+                      ) : canAdd ? (
+                        <Button size="small" variant="outlined" startIcon={<Add />} onClick={openAdd}>
+                          {t('新增')}
+                        </Button>
+                      ) : null}
+                    </Stack>
                   </TableCell>
                 </TableRow>
               ) : null}
@@ -1059,29 +1401,86 @@ export default function DynamicPage() {
         />
       ) : null}
 
-      {/* 新增/编辑弹窗 */}
-      <Dialog open={dialogOpen} onClose={() => setDialogOpen(false)} maxWidth="md" fullWidth>
+      {/* 新增/编辑弹窗：宽屏三列 + 固定底部保存栏 */}
+      <Dialog
+        open={dialogOpen}
+        onClose={() => void requestCloseDialog()}
+        maxWidth={false}
+        fullWidth
+        slotProps={{
+          paper: {
+            sx: {
+              width: threeColumns
+                ? 'min(1040px, 92vw)'
+                : twoColumns
+                  ? 'min(880px, 94vw)'
+                  : 'calc(100vw - 16px)',
+              maxWidth: 'none',
+              maxHeight: 'calc(100vh - 48px)',
+              m: 1,
+            },
+          },
+        }}
+      >
         <DialogTitle>{dialogMode === 'edit' ? t('编辑') : t('新增')}</DialogTitle>
-        <DialogContent>
+        <DialogContent dividers sx={{ px: { xs: 2, md: 3 }, py: 2 }}>
           {formError ? (
-            <Alert severity="error" sx={{ mt: 1, mb: 1 }}>
+            <Alert severity="error" sx={{ mb: 2 }}>
               {formError}
             </Alert>
           ) : null}
-          <Stack spacing={2} sx={{ mt: 1 }}>
-            {(dialogMode === 'edit' ? (editFields.length ? editFields : createFields) : createFields).map((mapping) => (
-              <FieldInput
-                key={mapping.field.name}
-                mapping={mapping}
-                value={form[mapping.field.name] ?? ''}
-                onChange={(value) => setForm((prev) => ({ ...prev, [mapping.field.name]: value }))}
-                label={mapping.field.displayName || mapping.field.name}
-              />
-            ))}
-          </Stack>
+          {formGroups.map(([category, fields]) => (
+            <Box key={category} sx={{ mb: 2 }}>
+              <Typography
+                variant="subtitle2"
+                sx={{
+                  mb: 1.5,
+                  pb: 0.75,
+                  fontWeight: 600,
+                  color: 'text.primary',
+                  borderBottom: 1,
+                  borderColor: 'divider',
+                }}
+              >
+                {category}
+              </Typography>
+              <Grid container spacing={2}>
+                {fields.map((mapping) => (
+                  <Grid
+                    key={mapping.field.name}
+                    size={
+                      isWideWidget(mapping)
+                        ? 12
+                        : threeColumns
+                          ? Math.max(4, Math.floor(12 / Math.max(formColumns, 3)))
+                          : twoColumns
+                            ? Math.max(6, Math.floor(12 / Math.max(formColumns, 2)))
+                            : 12
+                    }
+                  >
+                    {renderFormField(mapping)}
+                  </Grid>
+                ))}
+              </Grid>
+            </Box>
+          ))}
         </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setDialogOpen(false)}>{t('取消')}</Button>
+        <DialogActions
+          sx={{
+            position: 'sticky',
+            bottom: 0,
+            gap: 1,
+            px: 3,
+            py: 1.5,
+            borderTop: 1,
+            borderColor: 'divider',
+            bgcolor: 'background.paper',
+          }}
+        >
+          <Typography variant="caption" color="text.secondary" sx={{ mr: 'auto' }}>
+            {t('* 为必填')}
+          </Typography>
+          <Button onClick={() => void requestCloseDialog()}>{t('取消')}</Button>
           <Button variant="contained" disabled={formLoading} onClick={() => void submitForm()}>
             {t('保存')}
           </Button>
@@ -1094,19 +1493,141 @@ export default function DynamicPage() {
         <DialogContent>
           <Table size="small">
             <TableBody>
-              {(detailFields.length ? detailFields : visibleFields).map((mapping) => (
-                <TableRow key={mapping.field.name}>
-                  <TableCell sx={{ fontWeight: 600, width: 160 }}>{mapping.field.displayName || mapping.field.name}</TableCell>
-                  <TableCell sx={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
-                    {formatFieldValue(getFieldValue(detailData, mapping.field.name), mapping.field)}
-                  </TableCell>
-                </TableRow>
-              ))}
+              {(detailFields.length ? detailFields : visibleFields).map((mapping) => {
+                const field = mapping.field;
+                const value = getFieldValue(detailData, field.name);
+                return (
+                  <TableRow key={field.name}>
+                    <TableCell sx={{ fontWeight: 600, width: 180, verticalAlign: 'top' }}>
+                      {field.displayName || field.name}
+                      {field.description ? (
+                        <Typography variant="caption" color="text.secondary" sx={{ display: 'block', fontWeight: 400 }}>
+                          {field.description}
+                        </Typography>
+                      ) : null}
+                    </TableCell>
+                    <TableCell sx={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+                      {mapping.widget === 'image' || mapping.widget === 'file' ? (
+                        value ? (
+                          <Box component="a" href={attachmentUrl(String(value))} target="_blank" rel="noopener noreferrer" sx={{ color: 'primary.main' }}>
+                            {/* 服务端头像地址是 /Sso/Avatar?id=…，没有图片扩展名，按 avatar 关键字识别 */}
+                            {isImagePath(String(value)) || /avatar/i.test(String(value)) ? (
+                              <Box
+                                component="img"
+                                src={attachmentUrl(String(value))}
+                                alt={String(value)}
+                                sx={{ maxHeight: 96, maxWidth: 96, borderRadius: '50%', objectFit: 'cover', display: 'block' }}
+                              />
+                            ) : (
+                              String(value).split('/').pop()
+                            )}
+                          </Box>
+                        ) : (
+                          '—'
+                        )
+                      ) : mapping.widget === 'markdown' ? (
+                        <Box dangerouslySetInnerHTML={{ __html: renderMarkdown(String(value ?? '')) }} />
+                      ) : (
+                        formatFieldValue(value, field)
+                      )}
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
             </TableBody>
           </Table>
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setDetailOpen(false)}>{t('关闭')}</Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* 导入结果（C-07）：汇总 + 可滚动失败明细 + 失败行 CSV */}
+      <Dialog open={!!importResult} onClose={() => setImportResult(null)} maxWidth="md" fullWidth>
+        <DialogTitle>{t('导入结果')}</DialogTitle>
+        <DialogContent dividers>
+          {importResult ? (
+            <Stack spacing={2}>
+              <Alert
+                severity={!importResult.ok ? 'error' : importResult.report && importResult.report.failed > 0 ? 'warning' : 'success'}
+              >
+                {importResult.message}
+              </Alert>
+              {importResult.report ? (
+                <Box
+                  sx={{
+                    display: 'grid',
+                    gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', sm: 'repeat(4, minmax(0, 1fr))' },
+                    gap: 1,
+                  }}
+                >
+                  {[
+                    { label: t('总计'), value: importResult.report.total, color: 'text.primary' },
+                    { label: t('成功'), value: importResult.report.success, color: 'success.main' },
+                    { label: t('无效'), value: importResult.report.invalid, color: 'warning.main' },
+                    { label: t('失败'), value: importResult.report.failed, color: 'error.main' },
+                  ].map((item) => (
+                    <Paper key={item.label} variant="outlined" sx={{ px: 1.5, py: 1 }}>
+                      <Typography variant="caption" color="text.secondary">
+                        {item.label}
+                      </Typography>
+                      <Typography variant="h6" sx={{ color: item.color, lineHeight: 1.3 }}>
+                        {item.value}
+                      </Typography>
+                    </Paper>
+                  ))}
+                </Box>
+              ) : null}
+              {importResult.report && importResult.report.errors.length ? (
+                <>
+                  <Stack direction="row" spacing={1} sx={{ alignItems: 'center', justifyContent: 'space-between' }}>
+                    <Typography variant="subtitle2">{t('失败明细')}</Typography>
+                    <Button
+                      size="small"
+                      startIcon={<Download />}
+                      onClick={() =>
+                        downloadImportErrorCsv(importResult.report!.errors, [t('行号'), t('来源'), t('原因')], t('批次'))
+                      }
+                    >
+                      {t('下载失败行 CSV')}
+                    </Button>
+                  </Stack>
+                  <TableContainer sx={{ maxHeight: 280, border: 1, borderColor: 'divider', borderRadius: 1 }}>
+                    <Table size="small" stickyHeader>
+                      <TableHead>
+                        <TableRow>
+                          <TableCell width={90}>{t('行号')}</TableCell>
+                          <TableCell width={160}>{t('来源')}</TableCell>
+                          <TableCell>{t('原因')}</TableCell>
+                        </TableRow>
+                      </TableHead>
+                      <TableBody>
+                        {importResult.report.errors.map((item, index) => (
+                          <TableRow key={`${item.row}-${index}`}>
+                            <TableCell>{item.row > 0 ? item.row : t('批次')}</TableCell>
+                            <TableCell>{item.sheet || '—'}</TableCell>
+                            <TableCell sx={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+                              {item.message || '—'}
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </TableContainer>
+                </>
+              ) : importResult.report ? (
+                <Typography variant="body2" color="text.secondary">
+                  {t('没有失败行')}
+                </Typography>
+              ) : null}
+              <Typography variant="caption" color="text.secondary">
+                {t('导入')}：Excel / Csv / Json / Zip
+              </Typography>
+            </Stack>
+          ) : null}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setImportResult(null)}>{t('关闭')}</Button>
         </DialogActions>
       </Dialog>
     </Box>

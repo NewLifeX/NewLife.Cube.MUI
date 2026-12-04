@@ -5,12 +5,13 @@
 /** 由 MIME 推断扩展名 */
 export function blobExt(type?: string): string {
   const mime = (type || '').toLowerCase();
+  // openxmlformats 里含 "xml"，必须先判 Excel/Word 家族，避免 xlsx 被当成 xml
+  if (mime.includes('spreadsheetml') || mime.includes('spreadsheet') || mime.includes('excel')) return '.xlsx';
   if (mime.includes('csv')) return '.csv';
   if (mime.includes('json')) return '.json';
-  if (mime.includes('xml')) return '.xml';
   if (mime.includes('zip')) return '.zip';
   if (mime.includes('gzip') || mime.includes('gz')) return '.gz';
-  if (mime.includes('spreadsheet') || mime.includes('excel')) return '.xlsx';
+  if (mime.includes('xml')) return '.xml';
   return '';
 }
 

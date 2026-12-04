@@ -8,6 +8,7 @@ import {
   Avatar,
   Box,
   Breadcrumbs,
+  Button,
   Collapse,
   Divider,
   Drawer,
@@ -26,16 +27,19 @@ import {
 } from '@mui/material';
 import {
   AccountCircle,
+  AdminPanelSettings,
   Business,
-  DarkMode,
   ExpandLess,
   ExpandMore,
-  LightMode,
+  Folder as FolderIcon,
   Logout,
   Menu as MenuIcon,
+  Notifications,
   Person,
   Search,
   Security,
+  Settings,
+  SpaceDashboard,
   Tune as TabsIcon,
   ViewInAr,
 } from '@mui/icons-material';
@@ -48,12 +52,48 @@ import { useTabsStore } from '@/stores/tabs';
 import { resolveMenuIcon } from '@/utils/icon';
 import { findMenuTitle, flattenMenus, getMenuPath } from '@/utils/menuSearch';
 import MenuSearch from '@/components/MenuSearch';
-import LanguageSwitch from '@/components/LanguageSwitch';
+import AppearanceMenu from '@/components/AppearanceMenu';
+import NotificationBell from '@/components/NotificationBell';
 import AiAssistant from '@/components/ai/AiAssistant';
+import useNotifyStream from '@/hooks/useNotifyStream';
+import { useNotifyStore } from '@/stores/notifications';
 import { t } from '@/i18n';
 
 const DRAWER_WIDTH = 248;
 const COLLAPSED_WIDTH = 64;
+const MOBILE_DRAWER_WIDTH = 280;
+
+/** 内置路由标题（不在菜单树中的页面） */
+function localizedPageTitle(path: string): string {
+  switch (path) {
+    case '/profile':
+      return t('个人资料');
+    case '/profile/security':
+      return t('安全设置');
+    case '/notify':
+      return t('消息通知');
+    case '/admin/roles':
+      return t('角色权限');
+    case '/admin/users/roles':
+      return t('用户角色');
+    case '/admin/files':
+      return t('文件管理');
+    case '/admin/settings':
+      return t('设置中心');
+    case '/admin/special':
+      return t('特殊功能');
+    case '/403':
+      return t('没有访问权限');
+    case '/404':
+      return t('页面不存在');
+    case '/401':
+      return t('登录已失效，请重新登录');
+    case '/429':
+      return t('请求过于频繁');
+    default:
+      return '';
+  }
+}
 
 /** 内部菜单地址归一化：去掉 ~ 前缀，站内地址补前导 / */
 function normalizeMenuPath(url: string): string {
@@ -79,7 +119,7 @@ function SidebarMenus({
   currentPath: string;
   expanded: Set<number>;
   onToggle: (id: number) => void;
-  onNavigate: (path: string) => void;
+  onNavigate: (path: string, newWindow?: boolean) => void;
 }) {
   return (
     <>
@@ -90,17 +130,17 @@ function SidebarMenus({
           const hasChildren = children.length > 0;
           const path = normalizeMenuPath(menu.url);
           const selected = !!path && currentPath.toLowerCase() === path.toLowerCase();
-          const Icon = resolveMenuIcon(menu.icon);
+          const Icon = resolveMenuIcon(menu.icon, menu.name);
 
           return (
             <Box key={menu.id}>
               <Tooltip title={collapsed ? menu.displayName : ''} placement="right">
                 <ListItemButton
                   selected={selected}
-                  sx={{ pl: collapsed ? 2 : 2 + depth * 2, minHeight: 42 }}
+                  sx={{ pl: collapsed ? 2 : 2 + depth * 2, minHeight: 44 }}
                   onClick={() => {
                     if (hasChildren) onToggle(menu.id);
-                    else if (path) onNavigate(path);
+                    else if (path) onNavigate(path, menu.newWindow);
                   }}
                 >
                   <ListItemIcon sx={{ minWidth: collapsed ? 0 : 36, justifyContent: 'center' }}>
@@ -108,7 +148,7 @@ function SidebarMenus({
                   </ListItemIcon>
                   {!collapsed ? (
                     <>
-                      <ListItemText primary={menu.displayName} primaryTypographyProps={{ noWrap: true, fontSize: 14 }} />
+                      <ListItemText primary={menu.displayName} slotProps={{ primary: { noWrap: true, sx: { fontSize: 14 } } }} />
                       {hasChildren ? expanded.has(menu.id) ? <ExpandLess fontSize="small" /> : <ExpandMore fontSize="small" /> : null}
                     </>
                   ) : null}
@@ -134,6 +174,87 @@ function SidebarMenus({
   );
 }
 
+/** 顶部布局的一级菜单（含下拉） */
+function TopMenus({
+  menus,
+  currentPath,
+  onNavigate,
+}: {
+  menus: CubeMenuItem[];
+  currentPath: string;
+  onNavigate: (path: string, newWindow?: boolean) => void;
+}) {
+  const [anchor, setAnchor] = useState<null | HTMLElement>(null);
+  const [active, setActive] = useState<CubeMenuItem | null>(null);
+  const visible = menus.filter((menu) => menu.visible !== false);
+
+  const renderChildren = (nodes: CubeMenuItem[], depth = 0) =>
+    nodes.map((node) => {
+      const children = (node.children ?? []).filter((child) => child.visible !== false);
+      const path = normalizeMenuPath(node.url);
+      const Icon = resolveMenuIcon(node.icon, node.name);
+      if (children.length) {
+        return (
+          <Box key={node.id}>
+            <MenuItem disabled sx={{ pl: 2 + depth * 2, py: 0.5 }}>
+              <ListItemIcon sx={{ minWidth: 28 }}>
+                <Icon fontSize="small" />
+              </ListItemIcon>
+              <Typography variant="caption" color="text.secondary">
+                {node.displayName}
+              </Typography>
+            </MenuItem>
+            {renderChildren(children, depth + 1)}
+          </Box>
+        );
+      }
+      return (
+        <MenuItem
+          key={node.id}
+          selected={!!path && currentPath.toLowerCase() === path.toLowerCase()}
+          sx={{ pl: 2 + depth * 2 }}
+          onClick={() => {
+            setAnchor(null);
+            if (path) onNavigate(path, node.newWindow);
+          }}
+        >
+          <ListItemIcon sx={{ minWidth: 28 }}>
+            <Icon fontSize="small" />
+          </ListItemIcon>
+          <ListItemText primary={node.displayName} slotProps={{ primary: { sx: { fontSize: 14 } } }} />
+        </MenuItem>
+      );
+    });
+
+  return (
+    <>
+      {visible.map((menu) => {
+        const children = (menu.children ?? []).filter((child) => child.visible !== false);
+        const path = normalizeMenuPath(menu.url);
+        const selected = !!path && currentPath.toLowerCase() === path.toLowerCase();
+        return (
+          <Button
+            key={menu.id}
+            color={selected ? 'primary' : 'inherit'}
+            onClick={(event) => {
+              if (children.length) {
+                setActive(menu);
+                setAnchor(event.currentTarget);
+              } else if (path) onNavigate(path, menu.newWindow);
+            }}
+            sx={{ whiteSpace: 'nowrap', fontWeight: selected ? 600 : 400 }}
+          >
+            {menu.displayName}
+          </Button>
+        );
+      })}
+      <Menu anchorEl={anchor} open={!!anchor} onClose={() => setAnchor(null)}>
+        {active ? renderChildren((active.children ?? []).filter((child) => child.visible !== false)) : null}
+      </Menu>
+    </>
+  );
+}
+
 export default function Layout() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -154,11 +275,26 @@ export default function Layout() {
   const [userAnchor, setUserAnchor] = useState<null | HTMLElement>(null);
   const [tenantAnchor, setTenantAnchor] = useState<null | HTMLElement>(null);
   const [tabsAnchor, setTabsAnchor] = useState<null | HTMLElement>(null);
+  const [adminAnchor, setAdminAnchor] = useState<null | HTMLElement>(null);
   const [expanded, setExpanded] = useState<Set<number>>(new Set());
 
   const flatMenus = useMemo(() => flattenMenus(menus), [menus]);
-  const collapsed = !narrow && app.collapsed;
+  const isTop = app.layout === 'top' && !narrow;
+  const collapsed = !narrow && (app.collapsed || app.layout === 'mix');
   const drawerWidth = collapsed ? COLLAPSED_WIDTH : DRAWER_WIDTH;
+  const isAdmin = userInfo?.isSystemAdmin === true;
+  const loggedIn = isLoggedIn();
+
+  // 通知实时流：SSE + 断线轮询兜底
+  const receiveNotify = useNotifyStore((state) => state.receive);
+  const setNotifyCount = useNotifyStore((state) => state.setCount);
+  const setStreamState = useNotifyStore((state) => state.setStreamState);
+  useNotifyStream({
+    enabled: loggedIn,
+    onItem: receiveNotify,
+    onCount: setNotifyCount,
+    onState: setStreamState,
+  });
 
   // 登录守卫 + 首屏数据
   useEffect(() => {
@@ -221,16 +357,7 @@ export default function Layout() {
   // 路由变化：打开标签
   useEffect(() => {
     if (location.pathname === '/') return;
-    const specialTitle =
-      location.pathname === '/profile'
-        ? t('个人资料')
-        : location.pathname === '/profile/security'
-          ? t('安全设置')
-          : location.pathname === '/403'
-            ? t('没有访问权限')
-            : location.pathname === '/404'
-              ? t('页面不存在')
-              : '';
+    const specialTitle = localizedPageTitle(location.pathname);
     const title = isHomePath(location.pathname)
       ? t('工作台')
       : specialTitle || findMenuTitle(flatMenus, location.pathname) || location.pathname.split('/').filter(Boolean).pop() || t('页面');
@@ -255,13 +382,19 @@ export default function Layout() {
     });
   }, []);
 
-  const go = (path: string) => {
+  const go = (path: string, newWindow?: boolean) => {
     if (!path) return;
-    if (/^https?:\/\//i.test(path)) {
+    if (/^https?:\/\//i.test(path) || newWindow) {
       window.open(path, '_blank', 'noopener');
       return;
     }
     navigate(path);
+  };
+
+  const refreshCurrent = () => {
+    window.dispatchEvent(new CustomEvent('cube:refresh'));
+    // 页面自行监听并重新取数；同时触发一次路由状态更新，保证非监听页也能感知
+    navigate(location.pathname + location.search, { replace: true });
   };
 
   const handleCloseTab = (id: string) => {
@@ -277,11 +410,24 @@ export default function Layout() {
   const breadcrumb = useMemo(() => {
     if (isHomePath(location.pathname)) return [t('工作台')];
     const path = location.pathname.toLowerCase();
-    // 账号中心不在菜单树中，按固定路由给出可读名称，避免直接显示 profile 之类的路径片段
+    // 账号中心与内置管理页不在菜单树中，按固定路由给出可读名称
     if (path === '/profile') return [t('首页'), t('个人资料')];
     if (path === '/profile/security') return [t('首页'), t('个人资料'), t('安全设置')];
-    const hit = flatMenus.find((menu) => normalizeMenuPath(menu.path).toLowerCase() === path);
-    if (!hit) return [t('首页'), location.pathname.split('/').filter(Boolean).pop() || ''];
+    if (path === '/notify') return [t('首页'), t('消息通知')];
+    // 仅内置管理页走固定名称；/Admin/User 等实体页也以 /admin/ 开头，必须继续按菜单树解析
+    const builtinAdminLabel: Record<string, string> = {
+      '/admin/roles': t('角色权限'),
+      '/admin/users/roles': t('用户角色'),
+      '/admin/files': t('文件管理'),
+      '/admin/settings': t('设置中心'),
+      '/admin/special': t('特殊功能'),
+    };
+    if (builtinAdminLabel[path]) return [t('首页'), t('系统管理'), builtinAdminLabel[path]];
+    const normalizedPath = path.replace(/\/+$/, '');
+    const hit = flatMenus.find(
+      (menu) => normalizeMenuPath(menu.path).replace(/\/+$/, '').toLowerCase() === normalizedPath,
+    );
+    if (!hit) return [t('首页'), findMenuTitle(flatMenus, location.pathname) || location.pathname.split('/').filter(Boolean).pop() || ''];
     return getMenuPath(flatMenus, hit).split(' › ').filter(Boolean);
   }, [flatMenus, location.pathname]);
 
@@ -296,10 +442,11 @@ export default function Layout() {
         open={narrow ? mobileOpen : true}
         onClose={() => setMobileOpen(false)}
         sx={{
-          width: narrow ? DRAWER_WIDTH : drawerWidth,
+          display: isTop ? 'none' : undefined,
+          width: narrow ? MOBILE_DRAWER_WIDTH : drawerWidth,
           flexShrink: 0,
           '& .MuiDrawer-paper': {
-            width: narrow ? DRAWER_WIDTH : drawerWidth,
+            width: narrow ? MOBILE_DRAWER_WIDTH : drawerWidth,
             transition: 'width .2s',
             overflowX: 'hidden',
             boxSizing: 'border-box',
@@ -337,26 +484,44 @@ export default function Layout() {
       <Box sx={{ flexGrow: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
         <AppBar position="sticky" color="inherit" elevation={1}>
           <Toolbar variant="dense" sx={{ gap: 0.5 }}>
-            <IconButton
-              edge="start"
-              aria-label="toggle sidebar"
-              onClick={() => (narrow ? setMobileOpen(true) : app.toggleCollapse())}
-            >
-              <MenuIcon />
-            </IconButton>
-
-            <Breadcrumbs sx={{ flexGrow: 1, minWidth: 0 }} separator="›">
-              {breadcrumb.map((item, index) => (
-                <Typography
-                  key={`${item}-${index}`}
-                  variant="body2"
-                  color={index === breadcrumb.length - 1 ? 'text.primary' : 'text.secondary'}
-                  noWrap
-                >
-                  {item}
+            {isTop ? (
+              <>
+                {app.logo ? (
+                  <Avatar src={app.logo} variant="square" sx={{ width: 28, height: 28, mr: 1 }} />
+                ) : (
+                  <ViewInAr color="primary" sx={{ mr: 1 }} />
+                )}
+                <Typography variant="subtitle1" noWrap sx={{ fontWeight: 600, fontSize: 15, mr: 1 }}>
+                  {siteName}
                 </Typography>
-              ))}
-            </Breadcrumbs>
+                <Box sx={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', overflowX: 'auto' }}>
+                  <TopMenus menus={menus} currentPath={location.pathname} onNavigate={go} />
+                </Box>
+              </>
+            ) : (
+              <>
+                <IconButton
+                  edge="start"
+                  aria-label="toggle sidebar"
+                  onClick={() => (narrow ? setMobileOpen(true) : app.toggleCollapse())}
+                >
+                  <MenuIcon />
+                </IconButton>
+
+                <Breadcrumbs sx={{ flexGrow: 1, minWidth: 0 }} separator="›">
+                  {breadcrumb.map((item, index) => (
+                    <Typography
+                      key={`${item}-${index}`}
+                      variant="body2"
+                      color={index === breadcrumb.length - 1 ? 'text.primary' : 'text.secondary'}
+                      noWrap
+                    >
+                      {item}
+                    </Typography>
+                  ))}
+                </Breadcrumbs>
+              </>
+            )}
 
             <Tooltip title={t('搜索菜单（Ctrl+K）')}>
               <IconButton aria-label={t('搜索菜单')} onClick={() => setSearchOpen(true)}>
@@ -364,13 +529,67 @@ export default function Layout() {
               </IconButton>
             </Tooltip>
 
-            <LanguageSwitch />
+            <AppearanceMenu />
 
-            <Tooltip title={app.darkMode ? t('切换浅色') : t('切换深色')}>
-              <IconButton aria-label={t('深浅主题')} onClick={app.toggleDark}>
-                {app.darkMode ? <LightMode fontSize="small" /> : <DarkMode fontSize="small" />}
-              </IconButton>
-            </Tooltip>
+            {isAdmin ? (
+              <>
+                <Tooltip title={t('系统管理')}>
+                  <IconButton aria-label={t('系统管理')} onClick={(event) => setAdminAnchor(event.currentTarget)}>
+                    <AdminPanelSettings fontSize="small" />
+                  </IconButton>
+                </Tooltip>
+                <Menu anchorEl={adminAnchor} open={!!adminAnchor} onClose={() => setAdminAnchor(null)}>
+                  <MenuItem
+                    onClick={() => {
+                      setAdminAnchor(null);
+                      navigate('/admin/roles');
+                    }}
+                  >
+                    <Security fontSize="small" sx={{ mr: 1 }} />
+                    {t('角色权限')}
+                  </MenuItem>
+                  <MenuItem
+                    onClick={() => {
+                      setAdminAnchor(null);
+                      navigate('/admin/users/roles');
+                    }}
+                  >
+                    <Person fontSize="small" sx={{ mr: 1 }} />
+                    {t('用户角色')}
+                  </MenuItem>
+                  <MenuItem
+                    onClick={() => {
+                      setAdminAnchor(null);
+                      navigate('/admin/files');
+                    }}
+                  >
+                    <FolderIcon fontSize="small" sx={{ mr: 1 }} />
+                    {t('文件管理')}
+                  </MenuItem>
+                  <Divider />
+                  <MenuItem
+                    onClick={() => {
+                      setAdminAnchor(null);
+                      navigate('/admin/settings');
+                    }}
+                  >
+                    <Settings fontSize="small" sx={{ mr: 1 }} />
+                    {t('设置中心')}
+                  </MenuItem>
+                  <MenuItem
+                    onClick={() => {
+                      setAdminAnchor(null);
+                      navigate('/admin/special');
+                    }}
+                  >
+                    <SpaceDashboard fontSize="small" sx={{ mr: 1 }} />
+                    {t('特殊功能')}
+                  </MenuItem>
+                </Menu>
+              </>
+            ) : null}
+
+            <NotificationBell />
 
             {showTenant ? (
               <>
@@ -422,6 +641,24 @@ export default function Layout() {
               <MenuItem
                 onClick={() => {
                   setUserAnchor(null);
+                  navigate('/home');
+                }}
+              >
+                <SpaceDashboard fontSize="small" sx={{ mr: 1 }} />
+                {t('工作台')}
+              </MenuItem>
+              <MenuItem
+                onClick={() => {
+                  setUserAnchor(null);
+                  navigate('/notify');
+                }}
+              >
+                <Notifications fontSize="small" sx={{ mr: 1 }} />
+                {t('消息通知')}
+              </MenuItem>
+              <MenuItem
+                onClick={() => {
+                  setUserAnchor(null);
                   navigate('/profile');
                 }}
               >
@@ -437,6 +674,17 @@ export default function Layout() {
                 <Security fontSize="small" sx={{ mr: 1 }} />
                 {t('安全设置')}
               </MenuItem>
+              {isAdmin ? (
+                <MenuItem
+                  onClick={() => {
+                    setUserAnchor(null);
+                    navigate('/admin/settings');
+                  }}
+                >
+                  <Settings fontSize="small" sx={{ mr: 1 }} />
+                  {t('设置中心')}
+                </MenuItem>
+              ) : null}
               <Divider />
               <MenuItem
                 onClick={() => {
@@ -473,7 +721,11 @@ export default function Layout() {
                 '&:hover': { bgcolor: 'action.hover' },
               }}
             >
-              <Typography variant="body2">{tab.title}</Typography>
+              <Typography variant="body2">
+                {isHomePath(tab.path)
+                  ? t('工作台')
+                  : localizedPageTitle(tab.path) || findMenuTitle(flatMenus, tab.path) || tab.title}
+              </Typography>
               {tab.closable ? (
                 <IconButton
                   size="small"
@@ -496,6 +748,24 @@ export default function Layout() {
             </IconButton>
           </Tooltip>
           <Menu anchorEl={tabsAnchor} open={!!tabsAnchor} onClose={() => setTabsAnchor(null)}>
+            <MenuItem
+              onClick={() => {
+                setTabsAnchor(null);
+                refreshCurrent();
+              }}
+            >
+              {t('刷新当前页')}
+            </MenuItem>
+            <MenuItem
+              disabled={tabs.find((item) => item.id === activeTabId)?.closable === false}
+              onClick={() => {
+                setTabsAnchor(null);
+                handleCloseTab(activeTabId);
+              }}
+            >
+              {t('关闭当前标签')}
+            </MenuItem>
+            <Divider />
             <MenuItem
               onClick={() => {
                 setTabsAnchor(null);

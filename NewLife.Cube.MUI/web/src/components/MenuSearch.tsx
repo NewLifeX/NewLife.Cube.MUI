@@ -69,7 +69,7 @@ export default function MenuSearch({ open, menus, onClose, onSelect }: MenuSearc
   };
 
   return (
-    <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth TransitionProps={{ onEntered: () => inputRef.current?.focus() }}>
+    <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth slotProps={{ transition: { onEntered: () => inputRef.current?.focus() } }}>
       <DialogContent sx={{ p: 0 }}>
         <Box sx={{ p: 2, pb: 1 }}>
           <TextField

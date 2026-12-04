@@ -24,12 +24,13 @@ import {
 } from '@mui/material';
 import SmartToyIcon from '@mui/icons-material/SmartToy';
 import CloseIcon from '@mui/icons-material/Close';
-import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
+import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined';
 import FullscreenIcon from '@mui/icons-material/Fullscreen';
 import FullscreenExitIcon from '@mui/icons-material/FullscreenExit';
 import SendIcon from '@mui/icons-material/Send';
 import api from '@/api';
 import { getCurrentLanguage, t } from '@/i18n';
+import { useAppStore } from '@/stores/app';
 import { escapeHtml, renderMarkdown } from '@/utils/markdown';
 import {
   encodeAiQuery,
@@ -114,6 +115,7 @@ let seq = 0;
 
 export default function AiAssistant() {
   const location = useLocation();
+  const aiFeature = useAppStore((state) => state.site?.features?.ai);
   const [open, setOpen] = useState(false);
   const [enabled, setEnabled] = useState(false);
   const [primaryColor, setPrimaryColor] = useState('#2ecc71');
@@ -135,8 +137,12 @@ export default function AiAssistant() {
     sessionRef.current = loadSessionId(pageKey);
   }, [pageKey]);
 
-  // AI 开关与配色（/Cube/GetAiConfig）
+  // AI 开关与配色（/Cube/GetAiConfig）；站点 features.ai.enabled 显式为 false 时同样隐藏
   useEffect(() => {
+    if (aiFeature?.enabled === false) {
+      setEnabled(false);
+      return;
+    }
     let cancelled = false;
     api.client
       .get('/Cube/GetAiConfig')
@@ -153,7 +159,46 @@ export default function AiAssistant() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [aiFeature?.enabled]);
+
+  // Mermaid 渲染：站点下发 mermaidUrl 时，把 ```mermaid 代码块渲染为图表
+  useEffect(() => {
+    const url = aiFeature?.mermaidUrl;
+    const root = bodyRef.current;
+    if (!url || !root || streaming) return;
+    const blocks = Array.from(root.querySelectorAll('code.language-mermaid'));
+    if (!blocks.length) return;
+    let cancelled = false;
+    const render = async () => {
+      const win = window as unknown as { mermaid?: { initialize: (options: Record<string, unknown>) => void; run: (options: Record<string, unknown>) => Promise<void> } };
+      if (!win.mermaid) {
+        await new Promise<void>((resolve, reject) => {
+          const script = document.createElement('script');
+          script.src = url;
+          script.onload = () => resolve();
+          script.onerror = () => reject(new Error('mermaid load failed'));
+          document.head.appendChild(script);
+        });
+      }
+      if (cancelled || !win.mermaid) return;
+      win.mermaid.initialize({ startOnLoad: false, theme: 'default' });
+      for (const block of blocks) {
+        const pre = block.parentElement;
+        if (!pre) continue;
+        const div = document.createElement('div');
+        div.className = 'mermaid';
+        div.textContent = block.textContent ?? '';
+        pre.replaceWith(div);
+      }
+      await win.mermaid.run({ querySelector: '.mermaid' });
+    };
+    void render().catch(() => {
+      /* Mermaid 脚本不可用时保留原始代码块 */
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [streaming, aiFeature?.mermaidUrl]);
 
   const scrollBottom = useCallback(() => {
     requestAnimationFrame(() => {

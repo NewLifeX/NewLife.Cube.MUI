@@ -7,10 +7,11 @@ import App from './App';
 import { useAppStore } from './stores/app';
 import { createAppTheme } from './theme';
 import api from './api';
-import { getCurrentLanguage } from './i18n';
+import { getCurrentLanguage, isRtlLanguage } from './i18n';
 import { extractTokenFromHash } from '@newlifex/cube';
 import ToastHost from './components/ToastHost';
 import ConfirmProvider from './components/ConfirmProvider';
+import './config/presets';
 
 // SSO 前端回调：后端在 source=front-end 场景重定向到 /#token=xxx，写入令牌后清理地址栏
 const ssoToken = extractTokenFromHash();
@@ -20,7 +21,9 @@ if (ssoToken) {
 }
 
 try {
-  document.documentElement.lang = getCurrentLanguage();
+  const language = getCurrentLanguage();
+  document.documentElement.lang = language;
+  document.documentElement.dir = isRtlLanguage(language) ? 'rtl' : 'ltr';
 } catch {
   /* 忽略 */
 }

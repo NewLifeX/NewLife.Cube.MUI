@@ -21,23 +21,30 @@ test.describe('账号中心与界面设置', () => {
 
   test('深浅主题切换写入本地偏好', async ({ page }) => {
     await page.goto('/home');
-    const toggle = page.getByRole('button', { name: '深浅主题' });
-    const before = await page.evaluate(() => localStorage.getItem('cube-dark-mode'));
-    await toggle.click();
-    await expect.poll(() => page.evaluate(() => localStorage.getItem('cube-dark-mode'))).not.toBe(before);
-    // 切回原状态，避免影响后续用例
-    await toggle.click();
+    await page.getByRole('button', { name: '外观设置' }).click();
+    const panel = page.locator('.MuiPopover-root');
+    await expect(panel).toBeVisible();
+
+    await panel.getByRole('button', { name: '深色' }).click();
+    await expect.poll(() => page.evaluate(() => localStorage.getItem('cube-dark-mode'))).toBe('1');
+
+    await panel.getByRole('button', { name: '浅色' }).click();
+    await expect.poll(() => page.evaluate(() => localStorage.getItem('cube-dark-mode'))).toBe('0');
   });
 
   test('界面语言切换为英文并还原', async ({ page }) => {
     await page.goto('/home');
-    await page.getByRole('button', { name: '界面语言' }).click();
+    await page.getByRole('button', { name: '外观设置' }).click();
+    await page.locator('.MuiPopover-root').getByRole('button', { name: '简体中文' }).click();
     await page.getByRole('menuitem', { name: 'English' }).click();
-    await expect(page.getByRole('button', { name: 'Language' })).toBeVisible({ timeout: 15_000 });
+
+    // 切换语言后整页刷新，菜单与元数据按新语言重新加载
+    await expect(page.getByRole('button', { name: 'Appearance' })).toBeVisible({ timeout: 15_000 });
     await expect(page.getByText('Dashboard').first()).toBeVisible();
 
-    await page.getByRole('button', { name: 'Language' }).click();
+    await page.getByRole('button', { name: 'Appearance' }).click();
+    await page.locator('.MuiPopover-root').getByRole('button', { name: 'English' }).click();
     await page.getByRole('menuitem', { name: '简体中文' }).click();
-    await expect(page.getByRole('button', { name: '界面语言' })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole('button', { name: '外观设置' })).toBeVisible({ timeout: 15_000 });
   });
 });

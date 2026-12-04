@@ -18,6 +18,8 @@ import {
 import SettingsIcon from '@mui/icons-material/Settings';
 import ArrowUpwardIcon from '@mui/icons-material/ArrowUpward';
 import ArrowDownwardIcon from '@mui/icons-material/ArrowDownward';
+import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
+import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import type { FieldMapping } from '@newlifex/cube';
 import { resetColumnPrefs, saveColumnPrefs, type ColumnPrefs } from '@/utils/columnPrefs';
 import { notify } from '@/stores/notice';
@@ -38,6 +40,7 @@ export default function ColumnSetting({ type, allFields, visibleFields, onSaved 
   const [anchor, setAnchor] = useState<null | HTMLElement>(null);
   const [order, setOrder] = useState<string[]>([]);
   const [hidden, setHidden] = useState<string[]>([]);
+  const [pinned, setPinned] = useState<Record<string, 'left' | 'right'>>({});
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -47,6 +50,15 @@ export default function ColumnSetting({ type, allFields, visibleFields, onSaved 
     const visible = new Set(visibleFields);
     setHidden(names.filter((name) => !visible.has(name)));
   }, [anchor, allFields, visibleFields]);
+
+  const togglePin = (name: string, side: 'left' | 'right') => {
+    setPinned((prev) => {
+      const next = { ...prev };
+      if (next[name] === side) delete next[name];
+      else next[name] = side;
+      return next;
+    });
+  };
 
   const labelOf = (name: string) =>
     allFields.find((field) => field.field.name === name)?.field.displayName || name;
@@ -98,7 +110,7 @@ export default function ColumnSetting({ type, allFields, visibleFields, onSaved 
         anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
         transformOrigin={{ vertical: 'top', horizontal: 'right' }}
       >
-        <Box sx={{ width: 320, p: 1.5 }}>
+        <Box sx={{ width: 380, p: 1.5 }}>
           <Typography variant="subtitle2" sx={{ mb: 0.5 }}>
             {t('列设置')}
           </Typography>
@@ -128,6 +140,16 @@ export default function ColumnSetting({ type, allFields, visibleFields, onSaved 
                 >
                   <ArrowDownwardIcon fontSize="inherit" />
                 </IconButton>
+                <Tooltip title={t('固定左侧')}>
+                  <IconButton size="small" color={pinned[name] === 'left' ? 'primary' : 'default'} onClick={() => togglePin(name, 'left')}>
+                    <ChevronLeftIcon fontSize="inherit" />
+                  </IconButton>
+                </Tooltip>
+                <Tooltip title={t('固定右侧')}>
+                  <IconButton size="small" color={pinned[name] === 'right' ? 'primary' : 'default'} onClick={() => togglePin(name, 'right')}>
+                    <ChevronRightIcon fontSize="inherit" />
+                  </IconButton>
+                </Tooltip>
               </Box>
             ))}
           </Box>
@@ -136,7 +158,7 @@ export default function ColumnSetting({ type, allFields, visibleFields, onSaved 
             <Button size="small" disabled={saving} onClick={() => void reset()}>
               {t('恢复默认')}
             </Button>
-            <Button size="small" variant="contained" disabled={saving} onClick={() => void persist({ order, hidden })}>
+            <Button size="small" variant="contained" disabled={saving} onClick={() => void persist({ order, hidden, pinned })}>
               {t('保存')}
             </Button>
           </Box>
