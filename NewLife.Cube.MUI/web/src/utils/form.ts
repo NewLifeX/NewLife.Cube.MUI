@@ -101,3 +101,23 @@ export function validateFormFields(fields: FieldMapping[], values: Record<string
 
   return errors;
 }
+
+/**
+ * 按字段 Category 分组：无分类字段归入默认组并置首，其余分类按首次出现顺序。
+ *
+ * @param fields 字段映射
+ * @param defaultLabel 默认组标题
+ * @returns [分组标题, 字段列表] 数组；全部无分类时只有一个默认组
+ */
+export function groupFieldsByCategory(fields: FieldMapping[], defaultLabel: string): [string, FieldMapping[]][] {
+  const defaults: FieldMapping[] = [];
+  const map = new Map<string, FieldMapping[]>();
+  for (const mapping of fields) {
+    const key = mapping.field.category?.trim();
+    if (!key || key === defaultLabel) defaults.push(mapping);
+    else map.set(key, [...(map.get(key) ?? []), mapping]);
+  }
+  const groups = [...map.entries()];
+  if (defaults.length) groups.unshift([defaultLabel, defaults]);
+  return groups;
+}

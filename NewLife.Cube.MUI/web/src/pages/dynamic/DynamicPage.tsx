@@ -84,7 +84,7 @@ import { useUserStore } from '@/stores/user';
 import { applyColumnPrefs, filterVisibleFields, loadColumnPrefs, type ColumnPrefs } from '@/utils/columnPrefs';
 import { buildTreeRows, detectTreeField, type TreeRow } from '@/utils/treeData';
 import { formatFieldValue, resolveCellControl } from '@/utils/format';
-import { coerceFormValues, validateFormFields } from '@/utils/form';
+import { coerceFormValues, groupFieldsByCategory, validateFormFields } from '@/utils/form';
 import { blobExt, dateStamp, downloadBlob } from '@/utils/download';
 import { downloadImportErrorCsv, readApiEnvelope, readImportReport, type ImportReport } from '@/utils/importReport';
 import { attachmentUrl, isImagePath } from '@/utils/upload';
@@ -328,14 +328,13 @@ export default function DynamicPage() {
   // 弹窗栅格：≥1200 三列、960~1200 两列、<960 单列
   const threeColumns = useMediaQuery('(min-width:1200px)');
   const twoColumns = useMediaQuery('(min-width:960px)');
-  const formGroups = useMemo(() => {
-    const map = new Map<string, FieldMapping[]>();
-    for (const field of activeFormFields) {
-      const key = field.field.category || t('常规');
-      map.set(key, [...(map.get(key) ?? []), field]);
-    }
-    return [...map.entries()];
-  }, [activeFormFields]);
+  const formGroups = useMemo(() => groupFieldsByCategory(activeFormFields, t('常规')), [activeFormFields]);
+  // 全部无分类（仅一组）时平铺，不显示分组标题
+  const showFormGroupTitle = formGroups.length > 1;
+  const detailGroups = useMemo(
+    () => groupFieldsByCategory(detailFields.length ? detailFields : visibleFields, t('常规')),
+    [detailFields, visibleFields],
+  );
 
   const isWideWidget = (mapping: FieldMapping) =>
     ['textarea', 'code', 'html', 'markdown', 'json', 'image', 'file', 'area', 'timeSpan'].includes(mapping.widget);
@@ -1431,19 +1430,21 @@ export default function DynamicPage() {
           ) : null}
           {formGroups.map(([category, fields]) => (
             <Box key={category} sx={{ mb: 2 }}>
-              <Typography
-                variant="subtitle2"
-                sx={{
-                  mb: 1.5,
-                  pb: 0.75,
-                  fontWeight: 600,
-                  color: 'text.primary',
-                  borderBottom: 1,
-                  borderColor: 'divider',
-                }}
-              >
-                {category}
-              </Typography>
+              {showFormGroupTitle ? (
+                <Typography
+                  variant="subtitle2"
+                  sx={{
+                    mb: 1.5,
+                    pb: 0.75,
+                    fontWeight: 600,
+                    color: 'text.primary',
+                    borderBottom: 1,
+                    borderColor: 'divider',
+                  }}
+                >
+                  {category}
+                </Typography>
+              ) : null}
               <Grid container spacing={2}>
                 {fields.map((mapping) => (
                   <Grid
@@ -1493,47 +1494,56 @@ export default function DynamicPage() {
         <DialogContent>
           <Table size="small">
             <TableBody>
-              {(detailFields.length ? detailFields : visibleFields).map((mapping) => {
-                const field = mapping.field;
-                const value = getFieldValue(detailData, field.name);
-                return (
-                  <TableRow key={field.name}>
-                    <TableCell sx={{ fontWeight: 600, width: 180, verticalAlign: 'top' }}>
-                      {field.displayName || field.name}
-                      {field.description ? (
-                        <Typography variant="caption" color="text.secondary" sx={{ display: 'block', fontWeight: 400 }}>
-                          {field.description}
-                        </Typography>
-                      ) : null}
-                    </TableCell>
-                    <TableCell sx={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
-                      {mapping.widget === 'image' || mapping.widget === 'file' ? (
-                        value ? (
-                          <Box component="a" href={attachmentUrl(String(value))} target="_blank" rel="noopener noreferrer" sx={{ color: 'primary.main' }}>
-                            {/* 服务端头像地址是 /Sso/Avatar?id=…，没有图片扩展名，按 avatar 关键字识别 */}
-                            {isImagePath(String(value)) || /avatar/i.test(String(value)) ? (
-                              <Box
-                                component="img"
-                                src={attachmentUrl(String(value))}
-                                alt={String(value)}
-                                sx={{ maxHeight: 96, maxWidth: 96, borderRadius: '50%', objectFit: 'cover', display: 'block' }}
-                              />
-                            ) : (
-                              String(value).split('/').pop()
-                            )}
-                          </Box>
-                        ) : (
-                          '—'
-                        )
-                      ) : mapping.widget === 'markdown' ? (
-                        <Box dangerouslySetInnerHTML={{ __html: renderMarkdown(String(value ?? '')) }} />
-                      ) : (
-                        formatFieldValue(value, field)
-                      )}
+              {detailGroups.map(([category, fields]) => [
+                detailGroups.length > 1 ? (
+                  <TableRow key={`group-${category}`}>
+                    <TableCell colSpan={2} sx={{ fontWeight: 600, color: 'text.primary', bgcolor: 'action.hover' }}>
+                      {category}
                     </TableCell>
                   </TableRow>
-                );
-              })}
+                ) : null,
+                ...fields.map((mapping) => {
+                  const field = mapping.field;
+                  const value = getFieldValue(detailData, field.name);
+                  return (
+                    <TableRow key={field.name}>
+                      <TableCell sx={{ fontWeight: 600, width: 180, verticalAlign: 'top' }}>
+                        {field.displayName || field.name}
+                        {field.description ? (
+                          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', fontWeight: 400 }}>
+                            {field.description}
+                          </Typography>
+                        ) : null}
+                      </TableCell>
+                      <TableCell sx={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+                        {mapping.widget === 'image' || mapping.widget === 'file' ? (
+                          value ? (
+                            <Box component="a" href={attachmentUrl(String(value))} target="_blank" rel="noopener noreferrer" sx={{ color: 'primary.main' }}>
+                              {/* 服务端头像地址是 /Sso/Avatar?id=…，没有图片扩展名，按 avatar 关键字识别 */}
+                              {isImagePath(String(value)) || /avatar/i.test(String(value)) ? (
+                                <Box
+                                  component="img"
+                                  src={attachmentUrl(String(value))}
+                                  alt={String(value)}
+                                  sx={{ maxHeight: 96, maxWidth: 96, borderRadius: '50%', objectFit: 'cover', display: 'block' }}
+                                />
+                              ) : (
+                                String(value).split('/').pop()
+                              )}
+                            </Box>
+                          ) : (
+                            '—'
+                          )
+                        ) : mapping.widget === 'markdown' ? (
+                          <Box dangerouslySetInnerHTML={{ __html: renderMarkdown(String(value ?? '')) }} />
+                        ) : (
+                          formatFieldValue(value, field)
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  );
+                  }),
+              ])}
             </TableBody>
           </Table>
         </DialogContent>
