@@ -38,6 +38,7 @@ import {
   TablePagination,
   TableRow,
   TableSortLabel,
+  TextField,
   Toolbar,
   Tooltip,
   Typography,
@@ -73,6 +74,7 @@ import {
 } from '@newlifex/cube';
 import api from '@/api';
 import FieldInput from '@/components/FieldInput';
+import UserSearchSelect from '@/components/UserSearchSelect';
 import PageHeader, { type PagePermissionHint } from '@/components/PageHeader';
 import ColumnSetting from '@/components/ColumnSetting';
 import { findMenuTitle, flattenMenus } from '@/utils/menuSearch';
@@ -83,6 +85,7 @@ import { usePageStore } from '@/hooks/usePageStore';
 import { useUserStore } from '@/stores/user';
 import { applyColumnPrefs, filterVisibleFields, loadColumnPrefs, type ColumnPrefs } from '@/utils/columnPrefs';
 import { buildTreeRows, detectTreeField, type TreeRow } from '@/utils/treeData';
+import { isUserSearchField, splitSearchFields } from '@/utils/searchFields';
 import { formatFieldValue, resolveCellControl } from '@/utils/format';
 import { coerceFormValues, groupFieldsByCategory, validateFormFields } from '@/utils/form';
 import { blobExt, dateStamp, downloadBlob } from '@/utils/download';
@@ -339,8 +342,12 @@ export default function DynamicPage() {
   const isWideWidget = (mapping: FieldMapping) =>
     ['textarea', 'code', 'html', 'markdown', 'json', 'image', 'file', 'area', 'timeSpan'].includes(mapping.widget);
 
+  // 关键字项（kind=keyword）固定在查询按钮左侧，不参与条件折叠
+  const searchGroups = useMemo(() => splitSearchFields(searchFields), [searchFields]);
+  const keywordField = searchGroups.keyword;
+  const conditionFields = searchGroups.conditions;
   // 搜索条件过多时折叠（C-02）
-  const visibleSearchFields = searchExpanded ? searchFields : searchFields.slice(0, 6);
+  const visibleSearchFields = searchExpanded ? conditionFields : conditionFields.slice(0, 6);
 
   // 批量化自定义操作：需要选中行的 toolbar 项
   const batchItems = (toolbar ?? []).filter(
@@ -1043,6 +1050,18 @@ export default function DynamicPage() {
             <Stack direction="row" spacing={1.5} useFlexGap sx={{ flexWrap: 'wrap', alignItems: 'center' }}>
               {visibleSearchFields.map((mapping) => {
                 const field = mapping.field;
+                if (isUserSearchField(mapping)) {
+                  return (
+                    <Box key={field.name} sx={{ minWidth: 180 }}>
+                      <UserSearchSelect
+                        value={searchForm[field.name] as number | string | null | undefined}
+                        onChange={(value) => setSearchForm((prev) => ({ ...prev, [field.name]: value }))}
+                        label={field.displayName || field.name}
+                        size="small"
+                      />
+                    </Box>
+                  );
+                }
                 const values = [field.name, ...(field.kind === 'range' && field.end ? [field.end] : [])];
                 return values.map((name, index) => (
                   <Box key={name} sx={{ minWidth: 180 }}>
@@ -1059,13 +1078,31 @@ export default function DynamicPage() {
                   </Box>
                 ));
               })}
+              {keywordField ? (
+                <Box sx={{ minWidth: 180 }}>
+                  <TextField
+                    size="small"
+                    fullWidth
+                    placeholder={t('请输入{{name}}', { name: keywordField.field.displayName || t('关键字') })}
+                    value={searchForm[keywordField.field.name] == null ? '' : String(searchForm[keywordField.field.name])}
+                    onChange={(e) => setSearchForm((prev) => ({ ...prev, [keywordField.field.name]: e.target.value }))}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+                        e.preventDefault();
+                        applySearch();
+                      }
+                    }}
+                    slotProps={{ htmlInput: { 'aria-label': keywordField.field.displayName || t('关键字') } }}
+                  />
+                </Box>
+              ) : null}
               <Button variant="contained" startIcon={<Search />} onClick={applySearch}>
                 {t('搜索')}
               </Button>
               <Button onClick={resetSearch}>{t('重置')}</Button>
-              {searchFields.length > 6 ? (
+              {conditionFields.length > 6 ? (
                 <Button size="small" onClick={() => setSearchExpanded((value) => !value)}>
-                  {searchExpanded ? t('收起条件') : `${t('更多条件')} (${searchFields.length - 6})`}
+                  {searchExpanded ? t('收起条件') : `${t('更多条件')} (${conditionFields.length - 6})`}
                 </Button>
               ) : null}
             </Stack>
