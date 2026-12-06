@@ -86,7 +86,7 @@ import { useUserStore } from '@/stores/user';
 import { applyColumnPrefs, filterVisibleFields, loadColumnPrefs, type ColumnPrefs } from '@/utils/columnPrefs';
 import { buildTreeRows, detectTreeField, type TreeRow } from '@/utils/treeData';
 import { isUserSearchField, splitSearchFields } from '@/utils/searchFields';
-import { formatFieldValue, resolveCellControl } from '@/utils/format';
+import { formatFieldValue, formatJsonText, resolveCellControl } from '@/utils/format';
 import { coerceFormValues, groupFieldsByCategory, validateFormFields } from '@/utils/form';
 import { blobExt, dateStamp, downloadBlob } from '@/utils/download';
 import { downloadImportErrorCsv, readApiEnvelope, readImportReport, type ImportReport } from '@/utils/importReport';
@@ -1573,6 +1573,24 @@ export default function DynamicPage() {
                           )
                         ) : mapping.widget === 'markdown' ? (
                           <Box dangerouslySetInnerHTML={{ __html: renderMarkdown(String(value ?? '')) }} />
+                        ) : mapping.widget === 'json' ? (
+                          <Box
+                            component="pre"
+                            sx={{
+                              maxHeight: 320,
+                              overflow: 'auto',
+                              m: 0,
+                              p: 1,
+                              bgcolor: 'action.hover',
+                              borderRadius: 1,
+                              fontFamily: 'monospace',
+                              fontSize: 12,
+                              whiteSpace: 'pre-wrap',
+                              wordBreak: 'break-all',
+                            }}
+                          >
+                            {formatJsonText(value)}
+                          </Box>
                         ) : (
                           formatFieldValue(value, field)
                         )}

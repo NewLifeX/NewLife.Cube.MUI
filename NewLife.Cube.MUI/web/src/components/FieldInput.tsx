@@ -22,6 +22,7 @@ import { t } from '@/i18n';
 import AttachmentField from '@/components/AttachmentField';
 import { renderMarkdown } from '@/utils/markdown';
 import { resolveMenuIcon } from '@/utils/icon';
+import { compactJsonText, formatJsonText } from '@/utils/format';
 
 interface FieldInputProps {
   mapping: FieldMapping;
@@ -487,15 +488,16 @@ export default function FieldInput({ mapping, value, onChange, label, size = 'sm
             <Button
               size="small"
               disabled={!value || !!jsonError}
-              onClick={() => {
-                try {
-                  onChange(JSON.stringify(JSON.parse(String(value)), null, 2));
-                } catch {
-                  /* 已有错误提示 */
-                }
-              }}
+              onClick={() => onChange(formatJsonText(value))}
             >
               {t('格式化')}
+            </Button>
+            <Button
+              size="small"
+              disabled={!value || !!jsonError}
+              onClick={() => onChange(compactJsonText(value))}
+            >
+              {t('压缩')}
             </Button>
           </Stack>
         </Box>

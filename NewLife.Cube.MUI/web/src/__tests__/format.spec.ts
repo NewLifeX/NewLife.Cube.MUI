@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DataField } from '@newlifex/cube';
-import { formatFieldValue, formatDate, isMinDate, resolveCellControl } from '@/utils/format';
+import { formatFieldValue, formatDate, formatJsonText, compactJsonText, isMinDate, resolveCellControl } from '@/utils/format';
 
 function field(name: string, itemType?: string, extra: Partial<DataField> = {}): DataField {
   return { name, displayName: name, itemType, ...extra };
@@ -50,5 +50,12 @@ describe('formatFieldValue', () => {
 
   it('对象值转 JSON 文本', () => {
     expect(formatFieldValue({ a: 1 }, field('Extra'))).toBe('{"a":1}');
+  });
+
+  it('JSON 字段的格式化、压缩与非法保留', () => {
+    expect(resolveCellControl(field('Config', 'json'))).toBe('json');
+    expect(formatJsonText('{"a":1}')).toBe('{\n  "a": 1\n}');
+    expect(compactJsonText('{\n  "a": 1\n}')).toBe('{"a":1}');
+    expect(formatFieldValue('{"a":1}', field('Config', 'json'))).toBe('{"a":1}');
   });
 });
