@@ -64,6 +64,7 @@ import * as echarts from 'echarts';
 import {
   EXPORT_FORMATS,
   getFieldValue,
+  mapValueKey,
   normalizeChartList,
   resolveColumnAlign,
   resolveColumnWidth,
@@ -77,7 +78,7 @@ import FieldInput from '@/components/FieldInput';
 import UserSearchSelect from '@/components/UserSearchSelect';
 import PageHeader, { type PagePermissionHint } from '@/components/PageHeader';
 import ColumnSetting from '@/components/ColumnSetting';
-import { findMenuTitle, flattenMenus } from '@/utils/menuSearch';
+import { findMenuItem, findMenuRemark, flattenMenus } from '@/utils/menuSearch';
 import ConfigPage from '@/pages/config/ConfigPage';
 import ErrorPage from '@/pages/error/ErrorPage';
 import { useConfirm } from '@/components/ConfirmProvider';
@@ -87,7 +88,7 @@ import { applyColumnPrefs, filterVisibleFields, loadColumnPrefs, type ColumnPref
 import { buildTreeRows, detectTreeField, type TreeRow } from '@/utils/treeData';
 import { isUserSearchField, splitSearchFields } from '@/utils/searchFields';
 import { formatFieldValue, formatJsonText, resolveCellControl } from '@/utils/format';
-import { coerceFormValues, groupFieldsByCategory, validateFormFields } from '@/utils/form';
+import { coerceFormValues, groupFieldsByCategory, normalizeFormModel, validateFormFields } from '@/utils/form';
 import { blobExt, dateStamp, downloadBlob } from '@/utils/download';
 import { downloadImportErrorCsv, readApiEnvelope, readImportReport, type ImportReport } from '@/utils/importReport';
 import { attachmentUrl, isImagePath } from '@/utils/upload';
@@ -136,10 +137,6 @@ export default function DynamicPage() {
   const confirm = useConfirm();
   const userInfo = useUserStore((state) => state.userInfo);
   const menus = useUserStore((state) => state.menus);
-  const pageTitle = useMemo(
-    () => findMenuTitle(flattenMenus(menus), location.pathname) || location.pathname.split('/').filter(Boolean).pop() || '',
-    [menus, location.pathname],
-  );
 
   const listFieldsRaw = store((state) => state.listFields);
   const searchFields = store((state) => state.searchFields);
@@ -153,6 +150,20 @@ export default function DynamicPage() {
   const formLoading = store((state) => state.formLoading);
   const pagination = store((state) => state.pagination);
   const pageSetting = store((state) => state.pageSetting);
+  // 当前菜单：优先按地址匹配，地址不一致时回退到 /meta 下发的菜单编号
+  const flatMenus = useMemo(() => flattenMenus(menus), [menus]);
+  const pageMenu = useMemo(
+    () => findMenuItem(flatMenus, location.pathname, pageSetting?.menuId),
+    [flatMenus, location.pathname, pageSetting?.menuId],
+  );
+  const pageTitle = useMemo(
+    () => pageMenu?.title || location.pathname.split('/').filter(Boolean).pop() || '',
+    [pageMenu, location.pathname],
+  );
+  const menuRemark = useMemo(
+    () => findMenuRemark(flatMenus, location.pathname, pageSetting?.menuId),
+    [flatMenus, location.pathname, pageSetting?.menuId],
+  );
   const toolbar = store((state) => state.toolbar);
   const preset = store((state) => state.preset);
   const canAdd = store((state) => state.canAdd);
@@ -363,10 +374,11 @@ export default function DynamicPage() {
       const targetFields = dialogOpen ? (dialogMode === 'edit' ? editFields : createFields) : createFields;
       const next: Record<string, unknown> = {};
       let count = 0;
-      for (const field of targetFields) {
-        const value = getFieldValue(detail.values, field.field.name);
+      for (const mapping of targetFields) {
+        const key = mapValueKey(mapping.field);
+        const value = getFieldValue(detail.values, key);
         if (value !== undefined && value !== null && value !== '') {
-          next[field.field.name] = value === 'true' ? true : value === 'false' ? false : value;
+          next[key] = value === 'true' ? true : value === 'false' ? false : value;
           count += 1;
         }
       }
@@ -587,9 +599,9 @@ export default function DynamicPage() {
     setFormDirty(false);
     try {
       const detail = await store.getState().getDetail<Record<string, unknown>>(id);
-      setForm(normalizeModel(detail, fields));
+      setForm(normalizeFormModel(detail, fields));
     } catch {
-      setForm(normalizeModel(row, fields));
+      setForm(normalizeFormModel(row, fields));
     }
     setDialogOpen(true);
   };
@@ -1004,19 +1016,25 @@ export default function DynamicPage() {
 
   const renderFormField = (mapping: FieldMapping) => {
     const field = mapping.field;
+    const valueKey = mapValueKey(field);
     return (
       <FieldInput
         key={field.name}
         mapping={mapping}
-        value={form[field.name] ?? ''}
+        value={form[valueKey] ?? ''}
         onChange={(value) => {
           setFormDirty(true);
           setFieldErrors((prev) => (prev[field.name] ? { ...prev, [field.name]: '' } : prev));
-          setForm((prev) => ({ ...prev, [field.name]: value }));
+          setForm((prev) => {
+            const next = { ...prev, [valueKey]: value };
+            if (valueKey !== field.name) delete next[field.name];
+            return next;
+          });
         }}
         label={field.displayName || field.name}
         context={{ type, recordId: dialogMode === 'edit' ? editId : null }}
         error={fieldErrors[field.name]}
+        fallbackLabel={valueKey !== field.name ? String(form[field.name] ?? '') : undefined}
       />
     );
   };
@@ -1033,6 +1051,7 @@ export default function DynamicPage() {
     <Box>
       <PageHeader
         title={pageTitle}
+        remark={menuRemark || undefined}
         description={pagination.totalCount > 0 ? t('共 {{count}} 条', { count: pagination.totalCount }) : undefined}
         permissions={permissionHints}
         extra={

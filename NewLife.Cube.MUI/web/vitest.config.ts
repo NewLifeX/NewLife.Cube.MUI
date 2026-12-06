@@ -15,7 +15,7 @@ export default defineConfig({
   },
   test: {
     environment: 'node',
-    include: ['src/**/__tests__/**/*.spec.ts'],
+    include: ['src/**/__tests__/**/*.spec.{ts,tsx}'],
     exclude: ['**/node_modules/**', '**/dist/**', '**/wwwroot/**'],
   },
 });

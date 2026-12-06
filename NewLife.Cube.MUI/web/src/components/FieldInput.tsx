@@ -20,9 +20,12 @@ import {
 import api from '@/api';
 import { t } from '@/i18n';
 import AttachmentField from '@/components/AttachmentField';
+import UserSearchSelect from '@/components/UserSearchSelect';
 import { renderMarkdown } from '@/utils/markdown';
 import { resolveMenuIcon } from '@/utils/icon';
 import { compactJsonText, formatJsonText } from '@/utils/format';
+import { isUserFormField } from '@/utils/searchFields';
+import { isFieldDisabled } from '@/utils/form';
 
 interface FieldInputProps {
   mapping: FieldMapping;
@@ -36,6 +39,8 @@ interface FieldInputProps {
   context?: { type?: string; recordId?: string | number | null };
   /** 字段级错误（来自后端 fieldErrors 或前端校验） */
   error?: string;
+  /** 映射字段详情中的显示名，搜索结果未命中时复用回显 */
+  fallbackLabel?: string;
 }
 
 /** 多选值归一：数组 / 逗号串 / JSON 串 */
@@ -77,7 +82,7 @@ function parseLovMap(source: unknown): Record<string, string> {
   return map;
 }
 
-export default function FieldInput({ mapping, value, onChange, label, size = 'small', mode = 'form', context, error }: FieldInputProps): ReactNode {
+export default function FieldInput({ mapping, value, onChange, label, size = 'small', mode = 'form', context, error, fallbackLabel }: FieldInputProps): ReactNode {
   const { widget, field, props: wprops } = mapping;
   const text = label ?? field.displayName ?? field.name;
   // 下拉控件需要 labelId 关联，否则屏幕阅读器与测试都无法按标签定位
@@ -87,7 +92,7 @@ export default function FieldInput({ mapping, value, onChange, label, size = 'sm
     size,
     fullWidth: true,
     required: field.required,
-    disabled: field.readOnly,
+    disabled: isFieldDisabled(field),
     error: !!error,
     helperText: error || field.description,
   };
@@ -182,6 +187,23 @@ export default function FieldInput({ mapping, value, onChange, label, size = 'sm
     onChange(state.value ?? '');
   };
 
+  // itemType=user 的大基数关联走远程用户选择；提交编号，无名称时由控件回显 #编号
+  if (isUserFormField(mapping)) {
+    return (
+      <UserSearchSelect
+        value={value as number | string | null | undefined}
+        onChange={(next) => onChange(next)}
+        label={text}
+        size={size}
+        disabled={isFieldDisabled(field)}
+        required={field.required}
+        error={error}
+        helperText={error || field.description}
+        fallbackLabel={fallbackLabel}
+      />
+    );
+  }
+
   switch (widget) {
     case 'area':
       return (
@@ -255,7 +277,7 @@ export default function FieldInput({ mapping, value, onChange, label, size = 'sm
       }
       return (
         <FormControlLabel
-          control={<Switch checked={!!value} onChange={(_, v) => onChange(v)} disabled={field.readOnly} />}
+          control={<Switch checked={!!value} onChange={(_, v) => onChange(v)} disabled={isFieldDisabled(field)} />}
           label={text}
         />
       );
@@ -274,7 +296,7 @@ export default function FieldInput({ mapping, value, onChange, label, size = 'sm
             displayEmpty
             labelId={`${selectId}-select-label`}
             id={`${selectId}-select`}
-            value={multiple ? toMultiArray(value) : (value ?? '')}
+            value={multiple ? toMultiArray(value) : value == null ? '' : String(value)}
             label={text}
             onChange={(e) => {
               const raw = e.target.value as string | string[];
@@ -366,7 +388,7 @@ export default function FieldInput({ mapping, value, onChange, label, size = 'sm
           label={text}
           kind={widget === 'image' ? 'image' : 'file'}
           multiple={!!field.multiple}
-          disabled={field.readOnly}
+          disabled={isFieldDisabled(field)}
           required={field.required}
           description={error || field.description}
         />

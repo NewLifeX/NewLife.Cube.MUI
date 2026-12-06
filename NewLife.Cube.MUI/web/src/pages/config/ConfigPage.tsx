@@ -18,11 +18,12 @@ import {
   Typography,
 } from '@mui/material';
 import type { DataField, FieldMapping } from '@newlifex/cube';
-import { getFieldValue, resolveWidgets, validateRequiredFields } from '@newlifex/cube';
+import { getFieldValue, mapValueKey, resolveWidgets, validateRequiredFields } from '@newlifex/cube';
 import api from '@/api';
 import FieldInput from '@/components/FieldInput';
 import { notify } from '@/stores/notice';
 import { t } from '@/i18n';
+import { coerceConfigFormValues } from '@/utils/form';
 
 export default function ConfigPage({ type }: { type: string }) {
   const [fields, setFields] = useState<FieldMapping[]>([]);
@@ -44,7 +45,7 @@ export default function ConfigPage({ type }: { type: string }) {
           setError(t('无法获取配置字段，请确认该页面为配置控制器'));
           return;
         }
-        const mappings = resolveWidgets(list).filter((item) => !item.field.primaryKey && !item.field.readOnly);
+        const mappings = resolveWidgets(list).filter((item) => !item.field.primaryKey && (!item.field.readOnly || !!item.field.mapField));
         setFields(mappings);
         const values =
           ((objectRes?.data as { data?: Record<string, unknown> } | undefined)?.data ??
@@ -52,10 +53,16 @@ export default function ConfigPage({ type }: { type: string }) {
           {};
         const normalized: Record<string, unknown> = {};
         for (const item of mappings) {
-          const value = getFieldValue(values, item.field.name);
-          if (value === 'true') normalized[item.field.name] = true;
-          else if (value === 'false') normalized[item.field.name] = false;
-          else if (value !== undefined) normalized[item.field.name] = value;
+          const key = mapValueKey(item.field);
+          const value = getFieldValue(values, key);
+          if (value === 'true') normalized[key] = true;
+          else if (value === 'false') normalized[key] = false;
+          else if (value !== undefined) normalized[key] = value;
+          // 映射显示名只用于回显，提交前会移除
+          if (key !== item.field.name) {
+            const label = getFieldValue(values, item.field.name);
+            if (label !== undefined) normalized[item.field.name] = label;
+          }
         }
         setForm(normalized);
       })
@@ -82,9 +89,14 @@ export default function ConfigPage({ type }: { type: string }) {
       notify.error(invalid.map((item) => item.message).join('；'));
       return;
     }
+    const normalized = coerceConfigFormValues(fields, form);
+    if (normalized.errors.length) {
+      notify.error(normalized.errors.map((item) => item.message).join('；'));
+      return;
+    }
     setSaving(true);
     try {
-      await api.client.put(type, form);
+      await api.client.put(type, normalized.values);
       notify.success(t('保存成功'));
     } catch (err) {
       notify.error((err as Error)?.message || t('保存失败'));
@@ -120,30 +132,39 @@ export default function ConfigPage({ type }: { type: string }) {
           ))}
         </Tabs>
         <Stack spacing={2}>
-          {current.map((field) => (
-            <Box key={field.field.name} sx={{ display: 'flex', gap: 2, alignItems: 'flex-start', flexWrap: 'wrap' }}>
+          {current.map((mapping) => {
+            const field = mapping.field;
+            const valueKey = mapValueKey(field);
+            return (
+            <Box key={field.name} sx={{ display: 'flex', gap: 2, alignItems: 'flex-start', flexWrap: 'wrap' }}>
               <Box sx={{ width: { xs: '100%', md: 220 }, pt: 1 }}>
                 <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                  {field.field.displayName || field.field.name}
+                  {field.displayName || field.name}
                 </Typography>
                 <Typography variant="caption" color="text.secondary">
-                  {field.field.name}
+                  {field.name}
                 </Typography>
               </Box>
               <Box sx={{ flex: 1, minWidth: 260 }}>
                 <FieldInput
-                  mapping={field}
-                  value={form[field.field.name] ?? ''}
-                  onChange={(value) => setForm((prev) => ({ ...prev, [field.field.name]: value }))}
+                  mapping={mapping}
+                  value={form[valueKey] ?? ''}
+                  onChange={(value) => setForm((prev) => {
+                    const next = { ...prev, [valueKey]: value };
+                    if (valueKey !== field.name) delete next[field.name];
+                    return next;
+                  })}
+                  fallbackLabel={valueKey !== field.name ? String(form[field.name] ?? '') : undefined}
                 />
               </Box>
-              {field.field.description ? (
+              {field.description ? (
                 <Typography variant="caption" color="text.secondary" sx={{ width: { xs: '100%', md: 260 }, pt: 1 }}>
-                  {field.field.description}
+                  {field.description}
                 </Typography>
               ) : null}
             </Box>
-          ))}
+          );
+          })}
         </Stack>
         <Box sx={{ mt: 2 }}>
           <Button variant="contained" disabled={saving} onClick={() => void save()}>

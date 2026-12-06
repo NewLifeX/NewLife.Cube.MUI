@@ -41,3 +41,12 @@ describe('i18n', () => {
     expect(isRtlLanguage('')).toBe(false);
   });
 });
+
+describe('用户搜索错误文案', () => {
+  it('简体、繁体与英文均有本地化词条', () => {
+    const key = '用户搜索失败，请重试';
+    expect(translate('zh-CN', key)).toBe('用户搜索失败，请重试');
+    expect(translate('zh-TW', key)).toBe('使用者搜尋失敗，請重試');
+    expect(translate('en-US', key)).toBe('Failed to search users. Try again.');
+  });
+});

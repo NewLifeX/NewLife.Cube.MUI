@@ -1,7 +1,7 @@
 /**
  * 远程用户模糊选择（MUI Autocomplete）
  *
- * 用于日志等大基数关联字段（后端 `itemType=user`）：输入用户名/昵称/手机号，
+ * 用于表单与搜索的大基数关联字段（后端 `itemType=user`）：输入用户名/昵称/手机号，
  * 调 `/Cube/UserSearch?key=` 取前 20 条建议，提交用户编号。
  * 关闭本地过滤，输入变化防抖请求；当前选中用户不在结果中时保留原选项或 `#id` 占位。
  */
@@ -9,7 +9,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Autocomplete, TextField, type AutocompleteInputChangeReason } from '@mui/material';
 import api from '@/api';
 import { t } from '@/i18n';
-import { toUserOption, type UserOption } from '@/utils/searchFields';
+import { keepSelectedUser, mergeUserOptions, toUserId, type UserOption } from '@/utils/searchFields';
+import { createRequestGate } from '@/utils/requestGate';
 
 export interface UserSearchSelectProps {
   /** 当前用户编号（外部回填可能是字符串） */
@@ -22,19 +23,14 @@ export interface UserSearchSelectProps {
   placeholder?: string;
   size?: 'small' | 'medium';
   disabled?: boolean;
-}
-
-/** 外部值归一为用户编号 */
-function toUserId(value: unknown): number | undefined {
-  const id = Number(value);
-  return Number.isFinite(id) && id > 0 ? id : undefined;
-}
-
-/** 响应信封归一：`{ data: [...] }` 或直接数组 */
-function readRows(payload: unknown): Array<Record<string, unknown>> {
-  const body = payload as { data?: unknown } | null | undefined;
-  const list = Array.isArray(payload) ? payload : Array.isArray(body?.data) ? body.data : [];
-  return list.filter((item): item is Record<string, unknown> => !!item && typeof item === 'object');
+  /** 是否必填，透传给输入框星号 */
+  required?: boolean;
+  /** 字段级错误，存在时输入框标红 */
+  error?: string;
+  /** 输入框下方说明，通常为字段描述 */
+  helperText?: string;
+  /** 当前值来自详情时的显示名称，搜索结果未命中时复用 */
+  fallbackLabel?: string;
 }
 
 export default function UserSearchSelect({
@@ -44,43 +40,39 @@ export default function UserSearchSelect({
   placeholder,
   size = 'small',
   disabled,
+  required,
+  error,
+  helperText,
+  fallbackLabel,
 }: UserSearchSelectProps): ReactNode {
   const [options, setOptions] = useState<UserOption[]>([]);
   const [loading, setLoading] = useState(false);
+  const [searchError, setSearchError] = useState('');
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const seq = useRef(0);
+  const gate = useRef<ReturnType<typeof createRequestGate> | null>(null);
+  const requestGate = (gate.current ??= createRequestGate());
   const selectedId = toUserId(value);
   const selectedRef = useRef(selectedId);
   selectedRef.current = selectedId;
 
   const load = async (keyword: string) => {
-    const current = ++seq.current;
+    const current = requestGate.next();
     setLoading(true);
     try {
       // /Cube/UserSearch 属于服务路由，api.client 会按服务前缀同源直连
       const res = await api.client.get('/Cube/UserSearch', { params: { key: keyword || undefined } });
-      if (current !== seq.current) return;
-      const rows = readRows(res?.data);
-      setOptions((prev) => {
-        const list = rows.map(toUserOption).filter((item): item is UserOption => item != null);
-        // 搜索结果可能不含当前选中用户，保留原选项避免回显变成编号
-        const id = selectedRef.current;
-        if (id && !list.some((item) => item.value === id)) {
-          const currentOption = prev.find((item) => item.value === id);
-          if (currentOption) list.unshift(currentOption);
-        }
-        return list;
-      });
+      if (!requestGate.isCurrent(current)) return;
+      // 成功响应清除失败提示；结果可能不含当前选中用户，保留原选项避免回显退化
+      setSearchError('');
+      setOptions((prev) => mergeUserOptions(res?.data, prev, selectedRef.current));
     } catch {
-      if (current === seq.current) {
-        setOptions((prev) => {
-          const id = selectedRef.current;
-          const currentOption = id ? prev.find((item) => item.value === id) : undefined;
-          return currentOption ? [currentOption] : [];
-        });
+      // 失败时保留已有选中项并明确提示，避免把网络错误伪装成无结果
+      if (requestGate.isCurrent(current)) {
+        setSearchError(t('用户搜索失败，请重试'));
+        setOptions((prev) => keepSelectedUser(prev, selectedRef.current));
       }
     } finally {
-      if (current === seq.current) setLoading(false);
+      if (requestGate.isCurrent(current)) setLoading(false);
     }
   };
 
@@ -94,14 +86,26 @@ export default function UserSearchSelect({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // 外部回填（如 URL userId）但当前选项没有该用户时，补一个编号占位选项
+  // 外部回填但当前选项没有该用户时，优先复用详情里的映射显示名，最后才回退 #编号
   useEffect(() => {
     if (!selectedId) return;
-    setOptions((prev) => (prev.some((item) => item.value === selectedId) ? prev : [{ value: selectedId, label: `#${selectedId}` }, ...prev]));
-  }, [selectedId]);
+    const fallback = fallbackLabel?.trim();
+    setOptions((prev) => {
+      const current = prev.find((item) => item.value === selectedId);
+      if (current) {
+        if (!fallback || current.label !== `#${selectedId}`) return prev;
+        return prev.map((item) => (item.value === selectedId ? { value: selectedId, label: fallback } : item));
+      }
+      return [{ value: selectedId, label: fallback || `#${selectedId}` }, ...prev];
+    });
+  }, [selectedId, fallbackLabel]);
 
   const onInputChange = (_event: unknown, input: string, reason: AutocompleteInputChangeReason) => {
     if (reason !== 'input') return;
+    // 输入一变化就作废旧请求，并立即移除旧关键词建议；仅保留当前选中项用于回显
+    requestGate.invalidate();
+    setOptions((prev) => keepSelectedUser(prev, selectedRef.current));
+    setLoading(true);
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => void load(input.trim()), 300);
   };
@@ -125,9 +129,16 @@ export default function UserSearchSelect({
         if (!options.length && !loading) void load('');
       }}
       loadingText={t('加载中…')}
-      noOptionsText={t('暂无数据')}
+      noOptionsText={searchError || t('暂无数据')}
       renderInput={(params) => (
-        <TextField {...params} label={label} placeholder={placeholder || t('搜索用户')} />
+        <TextField
+          {...params}
+          label={label}
+          placeholder={placeholder || t('搜索用户')}
+          required={required}
+          error={!!error || !!searchError}
+          helperText={error || searchError || helperText}
+        />
       )}
     />
   );
