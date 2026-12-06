@@ -6,6 +6,21 @@
  */
 import type { MenuItem } from '@newlifex/cube';
 
+/**
+ * 菜单树节点（补充后端下发的菜单描述）
+ *
+ * 后端 `MenuTree` 模型已提供 `Remark`，但默认依赖包 6.17.2026.1202 尚未下发该字段；
+ * 这里先兼容读取，字段缺失时页面右侧留空。共享包 0.2.0 的 `MenuItem` 也未声明该字段，
+ * 升级后可直接改用 `MenuItem.remark`。
+ *
+ * 阻塞：需后端包升级到实际下发 `remark` 的版本后才能完成真实联调。
+ */
+export type MenuItemWithRemark = Omit<MenuItem, 'children'> & {
+  /** 菜单描述 */
+  remark?: string;
+  children: MenuItemWithRemark[];
+};
+
 /** 平铺菜单项（保留父级编号，便于回溯显示名路径） */
 export interface FlatMenuItem {
   id: number;
@@ -17,6 +32,8 @@ export interface FlatMenuItem {
   parentId?: number;
   pinYin?: string;
   initials?: string;
+  /** 菜单描述（`/Cube/MenuTree` 的 `remark`） */
+  remark?: string;
 }
 
 /** 菜单搜索结果 */
@@ -33,7 +50,7 @@ export interface MenuSearchResult {
  * @param parentId 父级编号（可选，用于回溯路径）
  * @returns 平铺菜单（保持原顺序）
  */
-export function flattenMenus(menus: MenuItem[] | undefined, parentId?: number): FlatMenuItem[] {
+export function flattenMenus(menus: MenuItem[] | MenuItemWithRemark[] | undefined, parentId?: number): FlatMenuItem[] {
   const result: FlatMenuItem[] = [];
   if (!menus?.length) return result;
 
@@ -48,6 +65,7 @@ export function flattenMenus(menus: MenuItem[] | undefined, parentId?: number): 
       parentId,
       pinYin: menu.pinYin,
       initials: menu.initials,
+      remark: (menu as MenuItemWithRemark).remark,
     };
     result.push(item);
     if (menu.children?.length) result.push(...flattenMenus(menu.children, menu.id));
@@ -189,21 +207,86 @@ export function searchMenus(menus: FlatMenuItem[] | undefined, keyword: string, 
   return candidates.slice(0, limit).map(({ menu, info }) => ({ menu, path: info.path }));
 }
 
+/** 去掉末尾斜杠、补齐前导斜杠后返回小写路径用于比较 */
+function normalizePath(pathname: string): string {
+  let path = (pathname || '').trim().replace(/\/+$/, '');
+  if (path && !path.startsWith('/')) path = `/${path}`;
+  return path.toLowerCase();
+}
+
+/** 去掉菜单地址的 ~ 别名前缀后归一化 */
+function normalizeAliasPath(pathname: string): string {
+  return normalizePath((pathname || '').replace(/^~/, ''));
+}
+
+/**
+ * 按当前路径查找菜单项
+ *
+ * 匹配顺序与旧实现保持一致，避免归一化改变既有优先级：
+ * 1. 按原样完整匹配（保留尾部斜杠与根路径 `/` 的差异）；
+ * 2. 旧实现中的 `~` 别名兜底（去掉 `~` 后原样比较）；
+ * 3. 再做归一化扩展（容忍末尾斜杠、缺失前导斜杠等）；
+ * 4. 最后用 `/meta` 下发的菜单编号兜底。
+ *
+ * @param menus 平铺菜单
+ * @param pathname 当前路径
+ * @param menuId 菜单编号（可选，路径未命中时使用）
+ * @returns 命中的菜单项；未找到返回 undefined
+ */
+export function findMenuItem(
+  menus: FlatMenuItem[] | undefined,
+  pathname: string,
+  menuId?: number | null,
+): FlatMenuItem | undefined {
+  const original = (pathname || '/').toLowerCase();
+
+  // 1. 旧实现：按原样完整匹配。不能先去末尾斜杠，否则 `/Admin/User/` 会抢占 `/Admin/User`
+  const exact = menus?.find((menu) => menu.path && menu.path.toLowerCase() === original);
+  if (exact) return exact;
+
+  // 2. 旧实现：去掉 ~ 前缀后原样匹配
+  const legacyAlias = menus?.find((menu) => {
+    const path = (menu.path || '').toLowerCase().replace(/^~/, '');
+    return path && path === original;
+  });
+  if (legacyAlias) return legacyAlias;
+
+  // 3. 归一化扩展：兼容末尾斜杠、缺失前导斜杠、`~` 后缺少斜杠等写法
+  const target = normalizePath(pathname);
+  if (target) {
+    const normalizedExact = menus?.find((menu) => menu.path && normalizePath(menu.path) === target);
+    if (normalizedExact) return normalizedExact;
+
+    const normalizedAlias = menus?.find(
+      (menu) => menu.path?.startsWith('~') && normalizeAliasPath(menu.path) === target,
+    );
+    if (normalizedAlias) return normalizedAlias;
+  }
+
+  // 4. 菜单编号兜底
+  return menuId ? menus?.find((menu) => menu.id === menuId) : undefined;
+}
+
 /**
  * 查找当前路径的菜单显示名（用于标签页标题）
  *
  * @param menus 平铺菜单
  * @param pathname 当前路径
+ * @param menuId 菜单编号（可选，路径未命中时使用）
  * @returns 菜单显示名；未找到返回空串
  */
-export function findMenuTitle(menus: FlatMenuItem[], pathname: string): string {
-  const normalized = (pathname || '/').toLowerCase();
-  const hit = menus.find((menu) => menu.path && menu.path.toLowerCase() === normalized);
-  if (hit) return hit.title;
-  // 后端菜单地址可能带前导 ~（区域根），退化匹配结尾路径
-  const tail = menus.find((menu) => {
-    const path = (menu.path || '').toLowerCase().replace(/^~/, '');
-    return path && path === normalized;
-  });
-  return tail?.title ?? '';
+export function findMenuTitle(menus: FlatMenuItem[], pathname: string, menuId?: number | null): string {
+  return findMenuItem(menus, pathname, menuId)?.title ?? '';
+}
+
+/**
+ * 查找当前路径的菜单描述
+ *
+ * @param menus 平铺菜单
+ * @param pathname 当前路径
+ * @param menuId 菜单编号（可选，路径未命中时使用）
+ * @returns 去掉首尾空白的菜单描述；未找到或未配置返回空串
+ */
+export function findMenuRemark(menus: FlatMenuItem[], pathname: string, menuId?: number | null): string {
+  return (findMenuItem(menus, pathname, menuId)?.remark ?? '').trim();
 }

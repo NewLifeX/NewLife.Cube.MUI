@@ -1,8 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import type { MenuItem } from '@newlifex/cube';
-import { findMenuTitle, flattenMenus, getMenuPath, searchMenus } from '@/utils/menuSearch';
+import {
+  findMenuItem,
+  findMenuRemark,
+  findMenuTitle,
+  flattenMenus,
+  getMenuPath,
+  searchMenus,
+  type MenuItemWithRemark,
+} from '@/utils/menuSearch';
 
-const menus: MenuItem[] = [
+const menus: MenuItemWithRemark[] = [
   {
     id: 1,
     name: 'System',
@@ -12,6 +19,7 @@ const menus: MenuItem[] = [
     visible: true,
     pinYin: 'xitongguanli',
     initials: 'xtgl',
+    remark: '系统管理描述',
     children: [
       {
         id: 2,
@@ -22,6 +30,7 @@ const menus: MenuItem[] = [
         visible: true,
         pinYin: 'yonghu',
         initials: 'yh',
+        remark: '用户管理描述',
         children: [],
       },
       {
@@ -33,6 +42,7 @@ const menus: MenuItem[] = [
         visible: false,
         pinYin: 'yincangye',
         initials: 'ycy',
+        remark: '  隐藏页描述  ',
         children: [],
       },
     ],
@@ -70,5 +80,133 @@ describe('menuSearch', () => {
     expect(getMenuPath(flat, flat[1])).toBe('系统管理 › 用户');
     expect(findMenuTitle(flat, '/Admin/User')).toBe('用户');
     expect(findMenuTitle(flat, '/missing')).toBe('');
+  });
+
+  it('平铺菜单保留描述，支持大小写与末尾斜杠', () => {
+    const flat = flattenMenus(menus);
+    expect(flat[1].remark).toBe('用户管理描述');
+    expect(findMenuItem(flat, '/admin/user')?.title).toBe('用户');
+    expect(findMenuItem(flat, '/Admin/User/')?.remark).toBe('用户管理描述');
+    expect(findMenuItem(flat, '/missing')).toBeUndefined();
+  });
+
+  it('菜单描述去空白，隐藏菜单也能取到', () => {
+    const flat = flattenMenus(menus);
+    expect(findMenuRemark(flat, '/Admin/User')).toBe('用户管理描述');
+    expect(findMenuRemark(flat, '/Admin/Hidden')).toBe('隐藏页描述');
+    expect(findMenuRemark(flat, '/missing')).toBe('');
+  });
+
+  it('路径未命中时按菜单编号兜底', () => {
+    const flat = flattenMenus(menus);
+    expect(findMenuItem(flat, '/missing', 2)?.title).toBe('用户');
+    expect(findMenuTitle(flat, '/missing', 2)).toBe('用户');
+    expect(findMenuRemark(flat, '/missing', 2)).toBe('用户管理描述');
+    expect(findMenuItem(flat, '/missing', 999)).toBeUndefined();
+  });
+
+  it('兼容 ~ 前缀的菜单地址', () => {
+    const tildeMenus: MenuItemWithRemark[] = [
+      {
+        id: 9,
+        name: 'Report',
+        displayName: '报表',
+        parentId: 0,
+        url: '~Admin/Report',
+        visible: true,
+        remark: '报表描述',
+        children: [],
+      },
+    ];
+    const flat = flattenMenus(tildeMenus);
+    expect(findMenuTitle(flat, '/Admin/Report')).toBe('报表');
+    expect(findMenuRemark(flat, '/Admin/Report/')).toBe('报表描述');
+  });
+
+  it('~ 别名排在裸路径之前时，仍优先命中裸路径', () => {
+    const conflictMenus: MenuItemWithRemark[] = [
+      {
+        id: 21,
+        name: 'AliasUser',
+        displayName: '别名用户',
+        parentId: 0,
+        url: '~/Admin/User',
+        visible: true,
+        remark: '别名描述',
+        children: [],
+      },
+      {
+        id: 22,
+        name: 'User',
+        displayName: '用户',
+        parentId: 0,
+        url: '/Admin/User',
+        visible: true,
+        remark: '裸路径描述',
+        children: [],
+      },
+    ];
+    const flat = flattenMenus(conflictMenus);
+    expect(findMenuItem(flat, '/Admin/User')?.id).toBe(22);
+    expect(findMenuTitle(flat, '/Admin/User')).toBe('用户');
+    expect(findMenuRemark(flat, '/Admin/User')).toBe('裸路径描述');
+  });
+
+  it('尾斜杠菜单排在裸路径之前时，仍优先精确裸路径', () => {
+    const conflictMenus: MenuItemWithRemark[] = [
+      {
+        id: 31,
+        name: 'SlashUser',
+        displayName: '尾斜杠用户',
+        parentId: 0,
+        url: '/Admin/User/',
+        visible: true,
+        remark: '尾斜杠描述',
+        children: [],
+      },
+      {
+        id: 32,
+        name: 'User',
+        displayName: '用户',
+        parentId: 0,
+        url: '/Admin/User',
+        visible: true,
+        remark: '裸路径描述',
+        children: [],
+      },
+    ];
+    const flat = flattenMenus(conflictMenus);
+    expect(findMenuItem(flat, '/Admin/User')?.id).toBe(32);
+    expect(findMenuTitle(flat, '/Admin/User')).toBe('用户');
+    expect(findMenuRemark(flat, '/Admin/User')).toBe('裸路径描述');
+  });
+
+  it('根路径 / 仍按原样精确匹配', () => {
+    const rootMenus: MenuItemWithRemark[] = [
+      {
+        id: 41,
+        name: 'Home',
+        displayName: '首页',
+        parentId: 0,
+        url: '/',
+        visible: true,
+        remark: '首页描述',
+        children: [],
+      },
+      {
+        id: 42,
+        name: 'AliasHome',
+        displayName: '别名首页',
+        parentId: 0,
+        url: '~/',
+        visible: true,
+        remark: '别名首页描述',
+        children: [],
+      },
+    ];
+    const flat = flattenMenus(rootMenus);
+    expect(findMenuItem(flat, '/')?.id).toBe(41);
+    expect(findMenuTitle(flat, '/')).toBe('首页');
+    expect(findMenuRemark(flat, '/')).toBe('首页描述');
   });
 });

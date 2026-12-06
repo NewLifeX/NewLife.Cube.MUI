@@ -1,8 +1,8 @@
 /**
  * 页面标题栏（对齐设计稿 page-head）
  *
- * 动态实体页由菜单驱动，顶栏面包屑之外再给出页面名、记录数与权限位提示，
- * 右侧承载页面级操作；嵌入场景不渲染。
+ * 动态实体页由菜单驱动，左侧给出菜单名、记录数与权限位提示，
+ * 右侧展示菜单描述（`/Cube/MenuTree` 的 `remark`）与页面级操作；嵌入场景不渲染。
  */
 import type { ReactNode } from 'react';
 import { Box, Chip, Stack, Typography } from '@mui/material';
@@ -16,12 +16,14 @@ export interface PagePermissionHint {
 
 export interface PageHeaderProps {
   title: ReactNode;
+  /** 菜单描述（`/Cube/MenuTree` 的 `remark`），显示在页头右侧 */
+  remark?: ReactNode;
   description?: ReactNode;
   permissions?: PagePermissionHint[];
   extra?: ReactNode;
 }
 
-export default function PageHeader({ title, description, permissions, extra }: PageHeaderProps) {
+export default function PageHeader({ title, remark, description, permissions, extra }: PageHeaderProps) {
   return (
     <Box
       sx={{
@@ -34,7 +36,7 @@ export default function PageHeader({ title, description, permissions, extra }: P
       }}
     >
       <Box sx={{ minWidth: 0 }}>
-        <Typography sx={{ fontSize: 20, fontWeight: 600, lineHeight: 1.4 }} noWrap>
+        <Typography component="h1" sx={{ fontSize: 20, fontWeight: 600, lineHeight: 1.4 }} noWrap>
           {title}
         </Typography>
         {description || permissions?.length ? (
@@ -63,9 +65,32 @@ export default function PageHeader({ title, description, permissions, extra }: P
           </Stack>
         ) : null}
       </Box>
-      {extra ? (
-        <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-          {extra}
+      {remark || extra ? (
+        <Stack
+          direction="row"
+          spacing={1.5}
+          useFlexGap
+          sx={{ alignItems: 'center', justifyContent: 'flex-end', flexWrap: 'wrap', ml: 'auto' }}
+        >
+          {remark ? (
+            <Typography
+              data-testid="page-header-remark"
+              variant="body2"
+              color="text.secondary"
+              sx={{
+                maxWidth: 560,
+                textAlign: { xs: 'left', sm: 'right' },
+                wordBreak: 'break-word',
+              }}
+            >
+              {remark}
+            </Typography>
+          ) : null}
+          {extra ? (
+            <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+              {extra}
+            </Stack>
+          ) : null}
         </Stack>
       ) : null}
     </Box>
