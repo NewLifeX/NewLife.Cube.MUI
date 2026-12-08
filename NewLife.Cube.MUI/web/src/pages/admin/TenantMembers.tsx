@@ -34,7 +34,7 @@ import { useConfirm } from '@/components/ConfirmProvider';
 import api from '@/api';
 import { t } from '@/i18n';
 import { useUserStore } from '@/stores/user';
-import { readTenantIdFromQuery } from '@/utils/tenantMembers';
+import { filterTenantRoles, memberGuard, readTenantIdFromQuery } from '@/utils/tenantMembers';
 import { readAnyCase } from '@/utils/mapProvider';
 
 /** 成员行 */
@@ -130,7 +130,14 @@ export default function TenantMembers(): ReactNode {
       setTenantName(String(readAnyCase(tenant, 'name') ?? ''));
       setManagerId(Number(readAnyCase(tenant, 'managerId') ?? 0) || 0);
       setMembers(memberRows.map(toMemberRow));
-      setRoles(readRows(roleRes.data).map((item) => ({ id: Number(readAnyCase(item, 'id') ?? 0), name: String(readAnyCase(item, 'name') ?? '') })));
+      // 角色按租户可用范围过滤（后端 TenantMemberRules.RoleScopeReason 同口径）
+      const tenantRoleIds = readAnyCase(tenant, 'roleIds');
+      const allRoles = readRows(roleRes.data).map((item) => ({
+        id: Number(readAnyCase(item, 'id') ?? 0),
+        name: String(readAnyCase(item, 'name') ?? ''),
+        tenantId: Number(readAnyCase(item, 'tenantId') ?? 0) || 0,
+      }));
+      setRoles(filterTenantRoles(allRoles, tenantRoleIds, tenantId).map(({ id, name }) => ({ id, name })));
     } catch (err) {
       setError((err as Error)?.message || t('加载失败'));
       setMembers([]);
@@ -143,12 +150,8 @@ export default function TenantMembers(): ReactNode {
     void load();
   }, [load]);
 
-  /** 保护规则：租户管理员不可停用/移除，自己不可移除 */
-  const guardOf = (row: MemberRow): 'admin' | 'self' | null => {
-    if (row.userId === managerId) return 'admin';
-    if (row.userId === selfId) return 'self';
-    return null;
-  };
+  /** 保护规则：与后端 TenantMemberRules 一致——管理员不可停用/移除，本人不可移除 */
+  const guardOf = (row: MemberRow) => memberGuard(row.userId, managerId, selfId);
 
   const addMember = async () => {
     if (!userId) {

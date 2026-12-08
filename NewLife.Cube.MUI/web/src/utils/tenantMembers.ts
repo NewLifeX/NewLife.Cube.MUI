@@ -11,6 +11,90 @@ import { readAnyCase, toMapKeyValue } from '@/utils/mapProvider';
 export const TENANT_MEMBERS_PATH = '/admin/tenants/members';
 
 /**
+ * 租户可用角色过滤（对齐后端 TenantMemberRules.RoleScopeReason）
+ *
+ * 租户 `roleIds` 为空表示不限制，可授予任意角色；否则只允许授予租户已授权的角色。
+ * 同时按租户上下文过滤（角色行自带 tenantId 时只保留本租户与平台级角色）。
+ *
+ * @param roles 角色列表
+ * @param tenantRoleIds 租户 RoleIds（逗号分隔，可空）
+ * @param tenantId 当前租户编号
+ * @returns 可授予的角色
+ */
+export function filterTenantRoles<T extends { id: number; tenantId?: number }>(
+  roles: T[],
+  tenantRoleIds: unknown,
+  tenantId = 0,
+): T[] {
+  const allow = parseRoleIds(tenantRoleIds);
+  return roles.filter((role) => {
+    // 租户显式限定角色时只保留白名单内的角色
+    if (allow && allow.size && !allow.has(role.id)) return false;
+    // 角色带租户归属时，只保留本租户或平台级（tenantId=0）角色
+    if (tenantId > 0 && role.tenantId !== undefined && role.tenantId > 0 && role.tenantId !== tenantId) return false;
+    return true;
+  });
+}
+
+/** 解析逗号分隔的角色编号 */
+export function parseRoleIds(raw: unknown): Set<number> | null {
+  if (raw === null || raw === undefined) return null;
+  if (Array.isArray(raw)) {
+    const ids = raw.map((item) => Number(item)).filter((id) => Number.isInteger(id) && id > 0);
+    return new Set(ids);
+  }
+  const text = String(raw).trim();
+  if (!text) return new Set();
+  const ids = text
+    .split(/[,，;；]/)
+    .map((item) => Number(item.trim()))
+    .filter((id) => Number.isInteger(id) && id > 0);
+  return new Set(ids);
+}
+
+/**
+ * 成员行保护判定（与后端一致）
+ *
+ * - `admin`：租户管理员，不可停用、不可移除；
+ * - `self`：当前登录用户本人，可停用自己但不可移除自己；
+ * - `null`：可操作。
+ *
+ * @param memberUserId 成员用户编号
+ * @param managerId 租户管理员用户编号（0 表示未设置）
+ * @param currentUserId 当前登录用户编号
+ * @returns 保护类型
+ */
+export function memberGuard(memberUserId: number, managerId: number, currentUserId: number): 'admin' | 'self' | null {
+  if (managerId > 0 && managerId === memberUserId) return 'admin';
+  if (currentUserId > 0 && currentUserId === memberUserId) return 'self';
+  return null;
+}
+
+/**
+ * 是否允许停用/启用该成员
+ *
+ * @param memberUserId 成员用户编号
+ * @param managerId 租户管理员用户编号
+ * @param currentUserId 当前登录用户编号
+ * @returns 允许时返回 true（租户管理员不可停用，本人可以）
+ */
+export function canToggleMember(memberUserId: number, managerId: number, currentUserId: number): boolean {
+  return memberGuard(memberUserId, managerId, currentUserId) !== 'admin';
+}
+
+/**
+ * 是否允许移除该成员
+ *
+ * @param memberUserId 成员用户编号
+ * @param managerId 租户管理员用户编号
+ * @param currentUserId 当前登录用户编号
+ * @returns 允许时返回 true（租户管理员与本人均不可移除）
+ */
+export function canRemoveMember(memberUserId: number, managerId: number, currentUserId: number): boolean {
+  return memberGuard(memberUserId, managerId, currentUserId) === null;
+}
+
+/**
  * 生成成员管理页地址
  *
  * @param tenantId 租户编号
