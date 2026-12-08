@@ -32,6 +32,7 @@ import api from '@/api';
 import { t } from '@/i18n';
 import { notify } from '@/stores/notice';
 import { buildPermissionString } from '@/utils/permissions';
+import { bulkPermissionValue, type PermissionBulkKind } from '@/utils/permissionBulk';
 import PageHeader from '@/components/PageHeader';
 
 interface PermissionFlag {
@@ -46,6 +47,8 @@ interface PermissionNode {
   flags: PermissionFlag[];
   granted: number;
   children: PermissionNode[];
+  /** 受限模式下是否保留了当前账号不可见的权限位（由后端过滤后判断） */
+  hidden?: boolean;
 }
 
 interface RoleItem {
@@ -96,6 +99,8 @@ export default function RolePermission() {
   const [loadingTree, setLoadingTree] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  /** 受限模式（租户管理员）：只能改动自己拥有的权限位 */
+  const [restricted, setRestricted] = useState(false);
 
   const loadRoles = useCallback(async () => {
     setLoadingRoles(true);
@@ -127,6 +132,8 @@ export default function RolePermission() {
       const envelope = response.data as { code?: number; message?: string; data?: Record<string, unknown> };
       if (envelope.code && envelope.code !== 0) throw new Error(envelope.message || t('加载失败'));
       const rawTree = (readAny(envelope.data, 'tree') as Record<string, unknown>[]) ?? [];
+      // 受限标记（租户管理员）由后端下发：只能改动自己拥有的权限位（SPA-49r）
+      setRestricted(readAny(envelope.data, 'restricted') === true);
       const nodes = rawTree.map(normalizeNode);
       setTree(nodes);
       const map: Record<number, number> = {};
@@ -150,6 +157,8 @@ export default function RolePermission() {
   }, [roleId, loadTree]);
 
   const toggleFlag = (node: PermissionNode, flag: number) => {
+    // 受限模式只允许改动后端下发的权限位；未下发的位不渲染，这里双击防御
+    if (restricted && !node.flags.some((item) => item.value === flag)) return;
     setGranted((prev) => {
       const current = prev[node.id] ?? 0;
       const next = current & flag ? current & ~flag : current | flag;
@@ -162,6 +171,27 @@ export default function RolePermission() {
       ...prev,
       [node.id]: checked ? node.flags.reduce((sum, item) => sum | item.value, 0) : 0,
     }));
+  };
+
+  /**
+   * 整菜单批量操作（SPA-49r）
+   *
+   * 全部权限 / 只读权限 / 清空权限。受限模式下未下发的权限位保持原值，
+   * 只在本地下发的位集合内生效，避免覆盖系统管理员授予的其它权限。
+   */
+  const applyBulk = (kind: PermissionBulkKind) => {
+    setGranted((prev) => {
+      const next: Record<number, number> = { ...prev };
+      for (const node of flattenNodes(tree)) {
+        next[node.id] = bulkPermissionValue(
+          node.flags.map((item) => item.value),
+          kind,
+          prev[node.id] ?? 0,
+          restricted,
+        );
+      }
+      return next;
+    });
   };
 
   const save = async () => {
@@ -320,6 +350,23 @@ export default function RolePermission() {
               {t('保存权限')}
             </Button>
           </Box>
+          {/* 整菜单快捷操作（SPA-49r） */}
+          <Stack direction="row" spacing={1} useFlexGap sx={{ alignItems: 'center', flexWrap: 'wrap', mb: 1 }}>
+            <Button size="small" variant="outlined" disabled={!tree.length} onClick={() => applyBulk('all')}>
+              {t('全部权限')}
+            </Button>
+            <Button size="small" variant="outlined" disabled={!tree.length} onClick={() => applyBulk('read')}>
+              {t('只读权限')}
+            </Button>
+            <Button size="small" variant="outlined" color="warning" disabled={!tree.length} onClick={() => applyBulk('none')}>
+              {t('清空权限')}
+            </Button>
+            {restricted ? (
+              <Typography variant="caption" color="text.secondary">
+                {t('受限模式：只能改动你自身拥有的权限位，其余权限保持不变。')}
+              </Typography>
+            ) : null}
+          </Stack>
           {error ? <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert> : null}
           {loadingTree ? (
             <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
