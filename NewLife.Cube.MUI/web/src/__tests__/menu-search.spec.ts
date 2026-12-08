@@ -5,6 +5,7 @@ import {
   findMenuTitle,
   flattenMenus,
   getMenuPath,
+  isSearchableMenu,
   searchMenus,
   type MenuItemWithRemark,
 } from '@/utils/menuSearch';
@@ -179,6 +180,69 @@ describe('menuSearch', () => {
     expect(findMenuItem(flat, '/Admin/User')?.id).toBe(32);
     expect(findMenuTitle(flat, '/Admin/User')).toBe('用户');
     expect(findMenuRemark(flat, '/Admin/User')).toBe('裸路径描述');
+  });
+
+  it('searchable=false 不进入搜索结果，未标记的隐藏菜单与显式可搜菜单保持原行为', () => {
+    const node = (id: number, title: string, url: string, extra: Partial<MenuItemWithRemark> = {}): MenuItemWithRemark => ({
+      id,
+      name: `m${id}`,
+      displayName: title,
+      parentId: 0,
+      url,
+      visible: true,
+      children: [],
+      ...extra,
+    });
+    const flat = flattenMenus([
+      node(1, '租户成员', '/Admin/TenantUser', { visible: false, searchable: false }),
+      node(2, '隐藏可搜', '/Admin/HiddenSearchable', { visible: false, searchable: true }),
+      node(3, '未标记隐藏', '/Admin/LegacyHidden', { visible: false }),
+      node(4, '显式禁搜', '/Admin/VisibleDisabled', { searchable: false }),
+      node(5, '用户管理', '/Admin/User'),
+    ]);
+
+    expect(flat.map((item) => item.searchable)).toEqual([false, true, true, false, true]);
+    expect(
+      searchMenus(flat, '/Admin', 20)
+        .map((row) => row.menu.id)
+        .sort((a, b) => a - b),
+    ).toEqual([2, 3, 5]);
+    expect(searchMenus(flat, '租户成员')).toEqual([]);
+    expect(searchMenus(flat, '显式禁搜')).toEqual([]);
+  });
+
+  it('searchable=false 仍参与页头菜单匹配与标题解析，父节点禁搜不株连子菜单', () => {
+    const flat = flattenMenus([
+      {
+        id: 1,
+        name: 'Group',
+        displayName: '分组禁搜',
+        parentId: 0,
+        url: '/Admin/Group',
+        visible: false,
+        searchable: false,
+        remark: '禁搜描述',
+        children: [
+          { id: 2, name: 'Child', displayName: '可搜子页', parentId: 1, url: '/Admin/Group/Child', visible: true, children: [] },
+        ],
+      } as MenuItemWithRemark,
+    ]);
+
+    expect(findMenuTitle(flat, '/Admin/Group')).toBe('分组禁搜');
+    expect(findMenuRemark(flat, '/Admin/Group')).toBe('禁搜描述');
+    expect(findMenuItem(flat, '/Admin/Group', 1)?.id).toBe(1);
+    const ids = searchMenus(flat, '分组').map((row) => row.menu.id);
+    expect(ids).not.toContain(1);
+    expect(ids).toContain(2);
+  });
+
+  it('isSearchableMenu：显式 false、无地址与 ~ 区域根不参与', () => {
+    expect(isSearchableMenu({ path: '/Admin/User' })).toBe(true);
+    expect(isSearchableMenu({ path: '/Admin/User', searchable: true })).toBe(true);
+    expect(isSearchableMenu({ path: '/Admin/User', searchable: false })).toBe(false);
+    expect(isSearchableMenu({ path: '' })).toBe(false);
+    expect(isSearchableMenu({ path: '~' })).toBe(false);
+    expect(isSearchableMenu({ path: '~/Admin' })).toBe(false);
   });
 
   it('根路径 / 仍按原样精确匹配', () => {

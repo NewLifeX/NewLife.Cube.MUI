@@ -6,7 +6,18 @@ import {
   resolvePageKind,
   resolveRecordId,
   stringifyAiQuery,
+  trimTrailingSlash,
 } from '@/utils/route';
+
+describe('trimTrailingSlash', () => {
+  it('去掉末尾斜杠，根路径与空值保持 /', () => {
+    expect(trimTrailingSlash('/profile/tenants/')).toBe('/profile/tenants');
+    expect(trimTrailingSlash('/profile/tenants//')).toBe('/profile/tenants');
+    expect(trimTrailingSlash('/profile')).toBe('/profile');
+    expect(trimTrailingSlash('/')).toBe('/');
+    expect(trimTrailingSlash('')).toBe('/');
+  });
+});
 
 describe('route', () => {
   it('去掉编辑/新增/详情动作段', () => {

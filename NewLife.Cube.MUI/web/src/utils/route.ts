@@ -9,6 +9,16 @@
 /** AI 请求页面类型（对齐后端 CubeAiChatRequest.Page） */
 export type AiPageKind = 'list' | 'form' | 'detail';
 
+/**
+ * 去掉路径末尾斜杠，用于内置路由的标题/面包屑匹配（`/profile/tenants/` 与 `/profile/tenants` 等价）
+ *
+ * @param pathname 路由路径
+ * @returns 去尾斜杠后的路径；根路径保持 `/`
+ */
+export function trimTrailingSlash(pathname: string): string {
+  return (pathname || '').replace(/\/+$/, '') || '/';
+}
+
 export interface AiTarget {
   /** 区域名，如 Admin；非区域页面为空 */
   area: string;

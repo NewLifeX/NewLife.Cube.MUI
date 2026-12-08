@@ -2,7 +2,8 @@
  * 菜单模糊搜索
  *
  * 数据来自 /Cube/MenuTree：后端按库中源文计算并下发 `pinYin`/`initials`。
- * 隐藏菜单也参与搜索（隐藏页可由链接打开，同样应能搜到），仅过滤无路径的分类节点。
+ * 隐藏菜单未标记时也参与搜索（隐藏页可由链接打开，同样应能搜到）；无路径的分类节点与
+ * 显式 `searchable=false` 的菜单不参与搜索，但仍保留在平铺结果中，用于页头菜单匹配与路由。
  */
 import type { MenuItem } from '@newlifex/cube';
 
@@ -18,6 +19,8 @@ import type { MenuItem } from '@newlifex/cube';
 export type MenuItemWithRemark = Omit<MenuItem, 'children'> & {
   /** 菜单描述 */
   remark?: string;
+  /** 后端 `MenuAttribute.Searchable`；缺省表示参与搜索，仅显式 false 排除（共享包 0.2.0 未声明该字段） */
+  searchable?: boolean;
   children: MenuItemWithRemark[];
 };
 
@@ -34,6 +37,8 @@ export interface FlatMenuItem {
   initials?: string;
   /** 菜单描述（`/Cube/MenuTree` 的 `remark`） */
   remark?: string;
+  /** 是否参与菜单搜索：仅显式 `searchable=false` 为 false，未标记沿用原行为 */
+  searchable: boolean;
 }
 
 /** 菜单搜索结果 */
@@ -66,6 +71,7 @@ export function flattenMenus(menus: MenuItem[] | MenuItemWithRemark[] | undefine
       pinYin: menu.pinYin,
       initials: menu.initials,
       remark: (menu as MenuItemWithRemark).remark,
+      searchable: (menu as MenuItemWithRemark).searchable !== false,
     };
     result.push(item);
     if (menu.children?.length) result.push(...flattenMenus(menu.children, menu.id));
@@ -106,14 +112,15 @@ export function getSearchTokens(keyword?: string): string[] {
 /**
  * 是否参与搜索
  *
- * 隐藏菜单同样参与；后端区域根菜单（~）与无路径的分类节点不参与。
+ * 未标记的隐藏菜单同样参与；显式 `searchable=false`、后端区域根菜单（~）与无路径的分类节点不参与。
+ * 父节点禁搜不株连子菜单；排除只影响搜索，不影响页头菜单匹配与路由。
  *
  * @param menu 平铺菜单
  * @returns 可搜索返回 true
  */
-export function isSearchableMenu(menu: FlatMenuItem): boolean {
+export function isSearchableMenu(menu: Pick<FlatMenuItem, 'path'> & { searchable?: boolean }): boolean {
   const path = menu.path;
-  return !!path && path !== '~' && !path.startsWith('~/');
+  return !!path && path !== '~' && !path.startsWith('~/') && menu.searchable !== false;
 }
 
 interface MenuPathInfo {

@@ -46,6 +46,8 @@ import {
 import type { MenuItem as CubeMenuItem } from '@newlifex/cube';
 import { isHomePath } from '@newlifex/cube';
 import api from '@/api';
+import { isTenantSwitchBusy, switchTenant } from '@/api/tenants';
+import { notify } from '@/stores/notice';
 import { useAppStore } from '@/stores/app';
 import { useUserStore, logoutAndRedirect } from '@/stores/user';
 import { useTabsStore } from '@/stores/tabs';
@@ -58,6 +60,9 @@ import AiAssistant from '@/components/ai/AiAssistant';
 import useNotifyStream from '@/hooks/useNotifyStream';
 import { useNotifyStore } from '@/stores/notifications';
 import { t } from '@/i18n';
+import { tenantErrorMessage, resolveTenantSwitcher } from '@/utils/tenant';
+import { trimTrailingSlash } from '@/utils/route';
+import { useTenantSwitchStore } from '@/stores/tenantSwitch';
 
 const DRAWER_WIDTH = 248;
 const COLLAPSED_WIDTH = 64;
@@ -65,11 +70,13 @@ const MOBILE_DRAWER_WIDTH = 280;
 
 /** 内置路由标题（不在菜单树中的页面） */
 function localizedPageTitle(path: string): string {
-  switch (path) {
+  switch (trimTrailingSlash(path)) {
     case '/profile':
       return t('个人资料');
     case '/profile/security':
       return t('安全设置');
+    case '/profile/tenants':
+      return t('我的租户');
     case '/notify':
       return t('消息通知');
     case '/admin/roles':
@@ -409,10 +416,11 @@ export default function Layout() {
 
   const breadcrumb = useMemo(() => {
     if (isHomePath(location.pathname)) return [t('工作台')];
-    const path = location.pathname.toLowerCase();
+    const path = trimTrailingSlash(location.pathname).toLowerCase();
     // 账号中心与内置管理页不在菜单树中，按固定路由给出可读名称
     if (path === '/profile') return [t('首页'), t('个人资料')];
     if (path === '/profile/security') return [t('首页'), t('个人资料'), t('安全设置')];
+    if (path === '/profile/tenants') return [t('首页'), t('个人资料'), t('我的租户')];
     if (path === '/notify') return [t('首页'), t('消息通知')];
     // 仅内置管理页走固定名称；/Admin/User 等实体页也以 /admin/ 开头，必须继续按菜单树解析
     const builtinAdminLabel: Record<string, string> = {
@@ -433,7 +441,23 @@ export default function Layout() {
 
   const siteName = app.siteName;
   const tenant = userInfo?.tenants?.find((item) => item.id === userInfo?.tenantId);
-  const showTenant = userInfo?.enableTenant === true && (userInfo?.tenants?.length ?? 0) > 1;
+  const tenantSwitcher = resolveTenantSwitcher(userInfo);
+  const showTenant = tenantSwitcher.visible;
+  const tenantSwitching = useTenantSwitchStore((state) => state.target !== null);
+
+  /** 顶栏切换：与“我的租户”页共用切换锁；错误由这里统一提示一次 */
+  const switchTenantFromTopbar = async (tenantId: number) => {
+    setTenantAnchor(null);
+    if (tenantSwitching) return;
+    try {
+      await switchTenant(tenantId);
+      window.location.reload();
+    } catch (error) {
+      if (isTenantSwitchBusy(error)) return;
+      // 租户接口使用静默客户端，这里统一提示一次，避免与全局拦截提示重复
+      notify.error(tenantErrorMessage(error, t('切换租户失败')));
+    }
+  };
 
   return (
     <Box sx={{ display: 'flex', minHeight: '100vh' }}>
@@ -594,31 +618,41 @@ export default function Layout() {
             {showTenant ? (
               <>
                 <Tooltip title={t('切换租户')}>
-                  <IconButton aria-label={t('切换租户')} onClick={(e) => setTenantAnchor(e.currentTarget)}>
+                  <IconButton
+                    aria-label={t('切换租户')}
+                    data-testid="tenant-switch"
+                    onClick={(e) => setTenantAnchor(e.currentTarget)}
+                  >
                     <Business fontSize="small" />
                   </IconButton>
                 </Tooltip>
                 <Menu anchorEl={tenantAnchor} open={!!tenantAnchor} onClose={() => setTenantAnchor(null)}>
                   <MenuItem disabled>{tenant?.name || userInfo?.tenantName || t('系统管理后台')}</MenuItem>
                   <Divider />
-                  {(userInfo?.tenants ?? []).map((item) => (
+                  {tenantSwitcher.options.map((item) => (
                     <MenuItem
                       key={item.id}
                       selected={item.id === userInfo?.tenantId}
-                      onClick={async () => {
-                        setTenantAnchor(null);
-                        if (item.id === userInfo?.tenantId) return;
-                        try {
-                          await api.user.switchTenant(item.id);
-                          window.location.reload();
-                        } catch (error) {
-                          console.error(error);
-                        }
+                      disabled={tenantSwitching}
+                      data-testid={`tenant-option-${item.id}`}
+                      onClick={() => {
+                        if (item.id === userInfo?.tenantId) setTenantAnchor(null);
+                        else void switchTenantFromTopbar(item.id);
                       }}
                     >
                       {item.name || item.code || item.id}
                     </MenuItem>
                   ))}
+                  {tenantSwitcher.showConsole ? <Divider /> : null}
+                  {tenantSwitcher.showConsole ? (
+                    <MenuItem
+                      disabled={tenantSwitching}
+                      data-testid="tenant-admin-option"
+                      onClick={() => void switchTenantFromTopbar(0)}
+                    >
+                      {t('返回管理后台')}
+                    </MenuItem>
+                  ) : null}
                 </Menu>
               </>
             ) : null}
@@ -647,6 +681,18 @@ export default function Layout() {
                 <SpaceDashboard fontSize="small" sx={{ mr: 1 }} />
                 {t('工作台')}
               </MenuItem>
+              {userInfo?.enableTenant === true ? (
+                <MenuItem
+                  data-testid="user-menu-tenants"
+                  onClick={() => {
+                    setUserAnchor(null);
+                    navigate('/profile/tenants');
+                  }}
+                >
+                  <Business fontSize="small" sx={{ mr: 1 }} />
+                  {t('我的租户')}
+                </MenuItem>
+              ) : null}
               <MenuItem
                 onClick={() => {
                   setUserAnchor(null);
@@ -700,7 +746,7 @@ export default function Layout() {
         </AppBar>
 
         {/* 多标签页 */}
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, px: 1.5, py: 0.5, borderBottom: 1, borderColor: 'divider', overflowX: 'auto' }}>
+        <Box data-testid="page-tabs" sx={{ display: 'flex', alignItems: 'center', gap: 0.5, px: 1.5, py: 0.5, borderBottom: 1, borderColor: 'divider', overflowX: 'auto' }}>
           {tabs.map((tab) => (
             <Box
               key={tab.id}

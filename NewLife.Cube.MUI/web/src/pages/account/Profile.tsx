@@ -32,6 +32,7 @@ import PageHeader from '@/components/PageHeader';
 import { notify } from '@/stores/notice';
 import { getCurrentLanguage, t } from '@/i18n';
 import { formatDate, isMinDate } from '@/utils/format';
+import TenantSummary from '@/pages/account/TenantSummary';
 
 export default function Profile() {
   const navigate = useNavigate();
@@ -183,6 +184,8 @@ export default function Profile() {
           </Grid>
         </CardContent>
       </Card>
+
+      <TenantSummary enabled={userInfo?.enableTenant === true} user={userInfo} />
 
       <Card sx={{ mb: 2 }}>
         <CardContent>
