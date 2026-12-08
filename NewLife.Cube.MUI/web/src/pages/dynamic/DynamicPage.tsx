@@ -30,6 +30,7 @@ import {
   Paper,
   Skeleton,
   Stack,
+  Switch,
   Table,
   TableBody,
   TableCell,
@@ -173,6 +174,8 @@ export default function DynamicPage() {
   const canImport = store((state) => state.canImport);
   const canDevelop = store((state) => state.canDevelop);
   const chartData = store((state) => state.chartList);
+  // 页面只读：无编辑权限或后端标记只读，此时行内启停不可点
+  const readOnly = !canEdit || pageSetting?.isReadOnly === true;
 
   const [prefs, setPrefs] = useState<ColumnPrefs | null>(null);
   const [searchForm, setSearchForm] = useState<Record<string, unknown>>({});
@@ -718,7 +721,20 @@ export default function DynamicPage() {
       setSelected([]);
       void reload();
     } catch (error) {
-      notify.error((error as Error)?.message || t('操作失败'));
+      notify.error((error as Error)?.message || (enable ? t('批量启用失败') : t('批量停用失败')));
+    }
+  };
+
+  /** 行内启用/停用：PUT {type}/{id}，仅提交主键与 Enable，避免整行回写覆盖他人修改 */
+  const toggleEnable = async (row: Record<string, unknown>, next: boolean) => {
+    const id = getFieldValue(row, pkField) as string | number;
+    if (id === undefined || id === null) return;
+    try {
+      await api.client.put(`${type}/${id}`, { [pkField]: id, Enable: next });
+      notify.success(next ? t('已启用') : t('已停用'));
+      void reload();
+    } catch (error) {
+      notify.error((error as Error)?.message || (next ? t('启用失败') : t('停用失败')));
     }
   };
 
@@ -735,10 +751,15 @@ export default function DynamicPage() {
     [listFieldsRaw],
   );
 
-  /** 批量启用/停用入口：实体含 Enable 字段且有修改权限 */
+  /** 批量启用/停用入口：实体含布尔 Enable 字段、有修改权限且非只读页 */
   const canBatchEnable = useMemo(
-    () => canEdit && listFieldsRaw.some((field) => field.field.name.toLowerCase() === 'enable'),
-    [canEdit, listFieldsRaw],
+    () =>
+      canEdit &&
+      !readOnly &&
+      listFieldsRaw.some(
+        (field) => field.field.name.toLowerCase() === 'enable' && /^(boolean|bool)$/i.test(field.field.typeName || ''),
+      ),
+    [canEdit, readOnly, listFieldsRaw],
   );
 
   // 配置页：无列表字段但有编辑表单时按 ConfigController 渲染
@@ -834,6 +855,18 @@ export default function DynamicPage() {
     const control = resolveCellControl(field);
     if (control === 'boolean') {
       const yes = value === true || value === 'true' || value === 1;
+      // 启用列渲染为行内开关；其它布尔列保持 Chip
+      if (field.name.toLowerCase() === 'enable') {
+        return (
+          <Switch
+            size="small"
+            checked={yes}
+            disabled={readOnly || !!field.readOnly}
+            onChange={(event) => void toggleEnable(row, event.target.checked)}
+            slotProps={{ input: { 'aria-label': field.header || field.displayName || field.name } }}
+          />
+        );
+      }
       return <Chip size="small" label={yes ? t('是') : t('否')} color={yes ? 'success' : 'default'} />;
     }
     if (control === 'image' && value) {
