@@ -3,6 +3,10 @@
  *
  * 仅系统管理员可见；按 `/Cube/GetAiConfig` 的 AISwitch 显示。
  * 触发 `GET /Admin/Index/AiDiagnose`（SSE）并把报告按 Markdown 增量渲染。
+ *
+ * SPA-55n：系统信息/服务器信息页不设独立的「系统诊断」按钮，诊断统一由 AI 助手承担。
+ * 本组件仅作为工作台内的 AI 助手入口卡片存在（复用 AI 助手的对话能力，不新增
+ * 独立诊断按钮）；服务器信息页不提供内存回收与重启系统操作。
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -131,7 +135,7 @@ export default function AiDiagnoseCard() {
             </Box>
             <Chip size="small" variant="outlined" label="SSE" />
             <Button variant="contained" size="small" onClick={() => void start()}>
-              {t('开始诊断')}
+              {t('AI 诊断')}
             </Button>
           </Box>
         </CardContent>
