@@ -87,7 +87,8 @@ import { usePageStore } from '@/hooks/usePageStore';
 import { useUserStore } from '@/stores/user';
 import { applyColumnPrefs, filterVisibleFields, loadColumnPrefs, type ColumnPrefs } from '@/utils/columnPrefs';
 import { buildTreeRows, detectTreeField, type TreeRow } from '@/utils/treeData';
-import { isUserSearchField, splitSearchFields } from '@/utils/searchFields';
+import { isUserSearchField, planSearchField, splitSearchFields } from '@/utils/searchFields';
+import { columnCellSx, planColumnWidth, shouldShowFullText } from '@/utils/columnWidth';
 import { formatFieldValue, formatJsonText, resolveCellControl } from '@/utils/format';
 import { coerceFormValues, groupFieldsByCategory, normalizeFormModel, validateFormFields } from '@/utils/form';
 import { blobExt, dateStamp, downloadBlob } from '@/utils/download';
@@ -283,6 +284,17 @@ export default function DynamicPage() {
   const allFields = useMemo(() => applyColumnPrefs(listFieldsRaw, prefs), [listFieldsRaw, prefs]);
   const visibleFields = useMemo(() => filterVisibleFields(allFields), [allFields]);
   const visibleNames = useMemo(() => visibleFields.map((field) => field.field.name), [visibleFields]);
+
+  // 列宽策略：声明 minWidth/columnMaxWidth 的列按内容自适应，未声明的保持定宽（SPA-21s）
+  const columnPlans = useMemo(() => {
+    const map = new Map<string, ReturnType<typeof planColumnWidth>>();
+    for (const mapping of visibleFields) {
+      map.set(mapping.field.name, planColumnWidth(mapping.field, resolveColumnWidth(mapping.field)));
+    }
+    return map;
+  }, [visibleFields]);
+  const planOf = (mapping: FieldMapping) =>
+    columnPlans.get(mapping.field.name) ?? planColumnWidth(mapping.field, resolveColumnWidth(mapping.field));
 
   // 树形父字段：preset.treeBy 显式指定（false 关闭），否则按 ParentId 等命名自动识别
   const treeField = useMemo(() => {
@@ -816,6 +828,7 @@ export default function DynamicPage() {
     const value = field.valueField
       ? (getFieldValue(row, field.valueField) ?? getFieldValue(row, field.name))
       : getFieldValue(row, field.name);
+    const plan = planOf(mapping);
 
     const custom = getFieldRenderer(field.view);
     if (custom) return custom(value, field, row);
@@ -905,6 +918,16 @@ export default function DynamicPage() {
     const rawText = formatFieldValue(value, field);
     const text = field.maxWidth && rawText.length > field.maxWidth ? `${rawText.slice(0, field.maxWidth)}…` : rawText;
     const color = classColor(field.class);
+    // 声明区间的列超长内容由 CSS 省略，悬浮给出全文（SPA-21s）
+    if (shouldShowFullText(plan, rawText)) {
+      return (
+        <Tooltip title={rawText} placement="top">
+          <Box component="span" sx={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            {text || '—'}
+          </Box>
+        </Tooltip>
+      );
+    }
     const content =
       mapping.widget === 'html' || mapping.widget === 'markdown' ? (
         <Tooltip title={rawText}>
@@ -988,44 +1011,46 @@ export default function DynamicPage() {
               />
             </TableCell>
           ) : null}
-          {visibleFields.map((mapping, index) => (
-            <TableCell
-              key={mapping.field.name}
-              align={resolveColumnAlign(mapping.field)}
-              sx={{
-                width: resolveColumnWidth(mapping.field),
-                minWidth: resolveColumnWidth(mapping.field),
-                ...(pinnedSx(mapping.field.name) as object),
-              }}
-            >
-              {index === 0 ? (
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, pl: level * 2 }}>
-                  {children.length ? (
-                    <IconButton
-                      size="small"
-                      sx={{ p: 0.25 }}
-                      aria-label={isExpanded ? t('收起') : t('展开')}
-                      onClick={() =>
-                        setExpanded((prev) => {
-                          const next = new Set(prev);
-                          if (next.has(key)) next.delete(key);
-                          else next.add(key);
-                          return next;
-                        })
-                      }
-                    >
-                      {isExpanded ? <ExpandMore fontSize="small" /> : <ChevronRight fontSize="small" />}
-                    </IconButton>
-                  ) : (
-                    <Box sx={{ width: 22 }} />
-                  )}
-                  {renderCell(row, mapping)}
-                </Box>
-              ) : (
-                renderCell(row, mapping)
-              )}
-            </TableCell>
-          ))}
+          {visibleFields.map((mapping, index) => {
+            const plan = planOf(mapping);
+            return (
+              <TableCell
+                key={mapping.field.name}
+                align={resolveColumnAlign(mapping.field)}
+                sx={{
+                  ...columnCellSx(plan),
+                  ...(pinnedSx(mapping.field.name) as object),
+                }}
+              >
+                {index === 0 ? (
+                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, pl: level * 2 }}>
+                    {children.length ? (
+                      <IconButton
+                        size="small"
+                        sx={{ p: 0.25 }}
+                        aria-label={isExpanded ? t('收起') : t('展开')}
+                        onClick={() =>
+                          setExpanded((prev) => {
+                            const next = new Set(prev);
+                            if (next.has(key)) next.delete(key);
+                            else next.add(key);
+                            return next;
+                          })
+                        }
+                      >
+                        {isExpanded ? <ExpandMore fontSize="small" /> : <ChevronRight fontSize="small" />}
+                      </IconButton>
+                    ) : (
+                      <Box sx={{ width: 22 }} />
+                    )}
+                    {renderCell(row, mapping)}
+                  </Box>
+                ) : (
+                  renderCell(row, mapping)
+                )}
+              </TableCell>
+            );
+          })}
           {actionCell(row, deleted)}
         </TableRow>
       );
@@ -1358,14 +1383,14 @@ export default function DynamicPage() {
                 ) : null}
                 {visibleFields.map((mapping) => {
                   const field = mapping.field;
+                  const plan = planOf(mapping);
                   return (
                     <TableCell
                       key={field.name}
                       align={resolveColumnAlign(field)}
                       sx={{
-                        width: resolveColumnWidth(field),
-                        minWidth: resolveColumnWidth(field),
-                        whiteSpace: 'nowrap',
+                        ...columnCellSx(plan),
+                        ...(plan.ranged ? { whiteSpace: 'nowrap' } : {}),
                         ...(pinnedSx(field.name) as object),
                       }}
                     >
@@ -1419,8 +1444,7 @@ export default function DynamicPage() {
                             key={mapping.field.name}
                             align={resolveColumnAlign(mapping.field)}
                             sx={{
-                              width: resolveColumnWidth(mapping.field),
-                              minWidth: resolveColumnWidth(mapping.field),
+                              ...columnCellSx(planOf(mapping)),
                               ...(pinnedSx(mapping.field.name) as object),
                             }}
                           >
