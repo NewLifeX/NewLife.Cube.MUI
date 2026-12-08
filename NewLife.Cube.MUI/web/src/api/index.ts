@@ -1,4 +1,4 @@
-import { createCubeApi, type CubeApi, type TokenStorage } from '@newlifex/cube';
+import { createApiClient, createCubeApi, type CubeApi, type TokenStorage } from '@newlifex/cube';
 import { getCurrentLanguage, t } from '@/i18n';
 import { CUBE_TOKEN_EVENT } from '@/api/tokenEvents';
 import { notify } from '@/stores/notice';
@@ -38,6 +38,21 @@ const tokenStorage: TokenStorage = {
   },
 };
 
+/** 令牌失效处理：全局客户端与静默客户端共用，保证 401 行为一致 */
+function handleUnauthorized(url?: string): void {
+  // 菜单/站点等辅助接口的瞬时 401 不应把用户踢下线；恢复最近有效令牌，真正的会话失效由实体接口兜住
+  if (url && url.startsWith('/Cube/') && lastValidToken) {
+    tokenStorage.setToken(lastValidToken);
+    return;
+  }
+  if (typeof window === 'undefined') return;
+  const { pathname, search } = window.location;
+  if (pathname === '/login') return;
+  window.location.href = `/login?redirect=${encodeURIComponent(pathname + search)}`;
+}
+
+const baseURL = import.meta.env.DEV ? '' : (import.meta.env.VITE_API_URL ?? '');
+
 /**
  * 全局 API 客户端
  *
@@ -46,22 +61,12 @@ const tokenStorage: TokenStorage = {
  * - 401 统一跳转登录页并带上回跳地址；/Cube/* 的瞬时 401 不打断会话。
  */
 export const api: CubeApi = createCubeApi({
-  baseURL: import.meta.env.DEV ? '' : (import.meta.env.VITE_API_URL ?? ''),
+  baseURL,
   tokenStorage,
   tokenHeaderPrefix: 'Bearer ',
   metaCacheScope: () => getCurrentLanguage(),
   additionalRequestHeaders: () => ({ 'Accept-Language': getCurrentLanguage() }),
-  onUnauthorized(url) {
-    // 菜单/站点等辅助接口的瞬时 401 不应把用户踢下线；恢复最近有效令牌，真正的会话失效由实体接口兜住
-    if (url && url.startsWith('/Cube/') && lastValidToken) {
-      tokenStorage.setToken(lastValidToken);
-      return;
-    }
-    if (typeof window === 'undefined') return;
-    const { pathname, search } = window.location;
-    if (pathname === '/login') return;
-    window.location.href = `/login?redirect=${encodeURIComponent(pathname + search)}`;
-  },
+  onUnauthorized: handleUnauthorized,
   onBusinessError(code, message) {
     // 后端业务码 403/429 走 HTTP 200 + code，需要在这里转成用户可见反馈
     if (code === 403) notify.error(message || t('没有访问权限'));
@@ -73,6 +78,20 @@ export const api: CubeApi = createCubeApi({
     else if (info.status === 503) notify.error(info.message || t('服务暂不可用'));
     else if (info.isNetwork) notify.error(t('网络已断开'));
   },
+});
+
+/**
+ * 静默错误版服务接口客户端
+ *
+ * 与全局客户端共用令牌、语言头与 401 处理，但不注册业务/HTTP 错误提示回调。
+ * 适用于页面自行展示加载/错误状态的接口（如「我的租户」），避免与全局提示重复弹错。
+ */
+export const silentServiceClient = createApiClient({
+  baseURL,
+  tokenManager: api.tokenManager,
+  tokenHeaderPrefix: 'Bearer ',
+  additionalRequestHeaders: () => ({ 'Accept-Language': getCurrentLanguage() }),
+  onUnauthorized: handleUnauthorized,
 });
 
 export default api;
