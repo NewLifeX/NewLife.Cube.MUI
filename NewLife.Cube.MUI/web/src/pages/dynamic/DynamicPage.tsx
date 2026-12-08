@@ -62,6 +62,21 @@ import {
   Visibility,
 } from '@mui/icons-material';
 import * as echarts from 'echarts';
+import { BarChart, BoxplotChart, CandlestickChart, LineChart, MapChart, PieChart, ScatterChart } from 'echarts/charts';
+import {
+  DataZoomComponent,
+  GridComponent,
+  LegendComponent,
+  MarkAreaComponent,
+  MarkLineComponent,
+  MarkPointComponent,
+  TitleComponent,
+  ToolboxComponent,
+  TooltipComponent,
+  VisualMapComponent,
+} from 'echarts/components';
+import { LabelLayout } from 'echarts/features';
+import { CanvasRenderer } from 'echarts/renderers';
 import {
   EXPORT_FORMATS,
   getFieldValue,
@@ -89,6 +104,8 @@ import { applyColumnPrefs, filterVisibleFields, loadColumnPrefs, type ColumnPref
 import { buildTreeRows, detectTreeField, type TreeRow } from '@/utils/treeData';
 import { isUserSearchField, planSearchField, splitSearchFields } from '@/utils/searchFields';
 import { columnCellSx, planColumnWidth, shouldShowFullText } from '@/utils/columnWidth';
+import { chartsNeedMap, probeCharts } from '@/utils/chartGate';
+import { CHINA_MAP_NAME, ensureChinaMap, normalizeMapChartOption } from '@/utils/chinaMap';
 import { formatFieldValue, formatJsonText, resolveCellControl } from '@/utils/format';
 import { coerceFormValues, groupFieldsByCategory, normalizeFormModel, validateFormFields } from '@/utils/form';
 import { blobExt, dateStamp, downloadBlob } from '@/utils/download';
@@ -102,6 +119,29 @@ import { notify } from '@/stores/notice';
 import { t } from '@/i18n';
 
 type ViewMode = 'table' | 'chart';
+
+// 后端 charts 用到的图型与组件全部注册（用 `* as echarts` 时 default 不含图表，须显式 use）
+echarts.use([
+  TitleComponent,
+  TooltipComponent,
+  LegendComponent,
+  GridComponent,
+  DataZoomComponent,
+  ToolboxComponent,
+  MarkLineComponent,
+  MarkPointComponent,
+  MarkAreaComponent,
+  VisualMapComponent,
+  BarChart,
+  BoxplotChart,
+  CandlestickChart,
+  LineChart,
+  PieChart,
+  ScatterChart,
+  MapChart,
+  LabelLayout,
+  CanvasRenderer,
+]);
 
 /** 从 URL 读取固定筛选参数（排除分页/排序） */
 function readUrlParams(search: string): Record<string, string> {
@@ -202,6 +242,8 @@ export default function DynamicPage() {
   const [detailData, setDetailData] = useState<Record<string, unknown>>({});
   const [searchExpanded, setSearchExpanded] = useState(false);
   const [importResult, setImportResult] = useState<{ ok: boolean; message: string; report: ImportReport | null } | null>(null);
+  // 图表入口：挂载时探测 /charts，无数据不显示按钮（SPA-30r）
+  const [chartReady, setChartReady] = useState(false);
 
   const importRef = useRef<HTMLInputElement>(null);
   const chartRefs = useRef<Array<HTMLDivElement | null>>([]);
@@ -319,23 +361,44 @@ export default function DynamicPage() {
   // 图表初始化/释放
   useEffect(() => {
     if (view !== 'chart') return;
-    const list = normalizeChartList(chartData);
-    list.forEach((option, index) => {
-      const element = chartRefs.current[index];
-      if (!element) return;
-      chartInstances.current[index]?.dispose();
-      const instance = echarts.init(element);
-      instance.setOption(option as echarts.EChartsOption);
-      chartInstances.current[index] = instance;
+    const options = normalizeChartList(chartData);
+    if (!options.length) return;
+    let disposed = false;
+    // 含地图图表时先注册离线中国地图，再渲染（不引用任何在线地图服务）
+    const prepare = chartsNeedMap(options)
+      ? ensureChinaMap((name, geo) => echarts.registerMap(name, geo as Parameters<typeof echarts.registerMap>[1]))
+      : Promise.resolve(true);
+    void prepare.then(() => {
+      if (disposed) return;
+      options.forEach((option, index) => {
+        const element = chartRefs.current[index];
+        if (!element) return;
+        chartInstances.current[index]?.dispose();
+        const instance = echarts.init(element);
+        instance.setOption(normalizeMapChartOption(option) as echarts.EChartsOption);
+        chartInstances.current[index] = instance;
+      });
     });
     const resize = () => chartInstances.current.forEach((instance) => instance?.resize());
     window.addEventListener('resize', resize);
     return () => {
+      disposed = true;
       window.removeEventListener('resize', resize);
       chartInstances.current.forEach((instance) => instance?.dispose());
       chartInstances.current = [];
     };
   }, [chartData, view]);
+
+  // 图表入口按数据出现：探测 `{prefix}/charts`，无数据不显示图表按钮
+  useEffect(() => {
+    let cancelled = false;
+    void probeCharts(() => api.page.getChartData(type)).then((ready) => {
+      if (!cancelled) setChartReady(ready);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [type]);
 
   // 新增表单不展示主键与拦截器自动填充字段（与 MVC 口径一致）
   const createFields = useMemo(
@@ -1250,9 +1313,11 @@ export default function DynamicPage() {
           visibleFields={visibleNames}
           onSaved={() => void refreshPrefs()}
         />
-        <Button variant="outlined" size="small" onClick={() => changeView(toggleListView(view) as ViewMode)}>
-          {view === 'table' ? t('图表') : t('表格')}
-        </Button>
+        {chartReady ? (
+          <Button variant="outlined" size="small" onClick={() => changeView(toggleListView(view) as ViewMode)}>
+            {view === 'table' ? t('图表') : t('表格')}
+          </Button>
+        ) : null}
         <Button size="small" endIcon={<ArrowDropDown />} onClick={(event) => setAdvancedAnchor(event.currentTarget)}>
           {t('高级')}
         </Button>
