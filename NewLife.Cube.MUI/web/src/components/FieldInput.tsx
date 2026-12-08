@@ -21,6 +21,7 @@ import api from '@/api';
 import { t } from '@/i18n';
 import AttachmentField from '@/components/AttachmentField';
 import UserSearchSelect from '@/components/UserSearchSelect';
+import CronEditor from '@/components/CronEditor';
 import { renderMarkdown } from '@/utils/markdown';
 import { resolveMenuIcon } from '@/utils/icon';
 import { compactJsonText, formatJsonText } from '@/utils/format';
@@ -186,6 +187,20 @@ export default function FieldInput({ mapping, value, onChange, label, size = 'sm
     areaValueRef.current = state.value;
     onChange(state.value ?? '');
   };
+
+  // itemType=cron 的字段使用六段编辑器（SPA-34r），不得用纯文本框
+  if (String(field.itemType ?? '').trim().toLowerCase() === 'cron') {
+    return (
+      <CronEditor
+        value={String(value ?? '')}
+        onChange={(next) => onChange(next)}
+        size={size}
+        disabled={isFieldDisabled(field)}
+        error={error}
+        helperText={error || field.description}
+      />
+    );
+  }
 
   // itemType=user 的大基数关联走远程用户选择；提交编号，无名称时由控件回显 #编号
   if (isUserFormField(mapping)) {
