@@ -92,6 +92,9 @@ export interface MapProviderArea {
  * 默认落在 Admin 区域（实测 `/api/Admin/Tenant` 可用，`/api/Tenant` 与
  * `/api/Admin/Tenant/Index` 分别 404 与 500）。`table` 形如 `Area.Controller` 时以其为准。
  *
+ * 返回的是**不带 `/api` 前缀**的路径：服务客户端（`/Cube/*`）与实体客户端
+ * （自动补 `/api`）都能直接使用。
+ *
  * @param provider 关联表信息
  * @returns 区域与控制器；无实体名或用户实体时返回 null
  */
@@ -138,7 +141,7 @@ export function mapProviderApiPath(provider: MapProviderMeta | null | undefined)
   if (!provider) return '';
   if (isUserProvider(provider)) return '/Cube/UserSearch';
   const area = resolveMapProviderArea(provider);
-  return area ? `/api/${area.area}/${area.controller}` : '';
+  return area ? `/${area.area}/${area.controller}` : '';
 }
 
 /**

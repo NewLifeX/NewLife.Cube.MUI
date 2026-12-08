@@ -54,7 +54,7 @@ describe('关联表接口与查询参数（真实路由）', () => {
     const provider = { entity: 'Tenant', key: 'Id' };
     expect(isUserProvider(provider)).toBe(false);
     expect(resolveMapProviderArea(provider)).toEqual({ area: 'Admin', controller: 'Tenant' });
-    expect(mapProviderApiPath(provider)).toBe('/api/Admin/Tenant');
+    expect(mapProviderApiPath(provider)).toBe('/Admin/Tenant');
     expect(mapProviderQuery(provider, 'acme')).toEqual({ q: 'acme', pageSize: 20 });
     expect(mapProviderQuery(provider, '')).toEqual({ q: undefined, pageSize: 20 });
   });
