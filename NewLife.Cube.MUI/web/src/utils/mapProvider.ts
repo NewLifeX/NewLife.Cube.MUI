@@ -77,29 +77,80 @@ export function isUserProvider(provider: MapProviderMeta | null | undefined): bo
   return (provider?.entity ?? '').trim().toLowerCase() === 'user';
 }
 
+/** 关联表候选所在区域（默认 Admin，可用 `mapProvider.table` 内的 `Area.Controller` 覆盖） */
+export interface MapProviderArea {
+  /** 区域名，如 Admin */
+  area: string;
+  /** 控制器名，如 Tenant */
+  controller: string;
+}
+
 /**
- * 关联表候选列表接口地址
+ * 解析关联表的区域与控制器
+ *
+ * 实体列表真实路由是 `/api/{area}/{controller}`。`mapProvider` 只给实体名，
+ * 默认落在 Admin 区域（实测 `/api/Admin/Tenant` 可用，`/api/Tenant` 与
+ * `/api/Admin/Tenant/Index` 分别 404 与 500）。`table` 形如 `Area.Controller` 时以其为准。
  *
  * @param provider 关联表信息
- * @returns 用户固定 `/Cube/UserSearch`，其余 `/api/{entity}`；无实体名返回空串
+ * @returns 区域与控制器；无实体名或用户实体时返回 null
+ */
+export function resolveMapProviderArea(provider: MapProviderMeta | null | undefined): MapProviderArea | null {
+  const entity = (provider?.entity ?? '').trim();
+  if (!entity) return null;
+  // 用户不在实体列表路由上，走 /Cube/UserSearch
+  if (isUserProvider(provider)) return null;
+  const table = (provider?.table ?? '').trim();
+  // 形如 Area.Controller（点号分隔）或 Area/Controller
+  const match = /^([\w]+)[./]([\w]+)$/.exec(table);
+  if (match) return { area: match[1], controller: match[2] };
+  return { area: 'Admin', controller: entity };
+}
+
+/**
+ * 用户候选检索的服务端路径（不带 `/api`，服务接口层同源直连）
+ *
+ * @param _provider 关联表信息（保留参数以便与其它函数同签名）
+ * @returns `/Cube/UserSearch`
+ */
+export function mapProviderUserPath(_provider?: MapProviderMeta | null): string {
+  return '/Cube/UserSearch';
+}
+
+/**
+ * 用户候选查询参数
+ *
+ * @param keyword 用户输入的关键字
+ * @returns `key` 检索词；空关键字不提交
+ */
+export function mapProviderUserQuery(keyword: string): Record<string, unknown> {
+  const text = (keyword ?? '').trim();
+  return { key: text || undefined };
+}
+
+/**
+ * 关联表是否为用户（走 `/Cube/UserSearch` 专用模糊检索）
+ *
+ * @param provider 关联表信息
+ * @returns 用户实体返回 true
  */
 export function mapProviderApiPath(provider: MapProviderMeta | null | undefined): string {
   if (!provider) return '';
   if (isUserProvider(provider)) return '/Cube/UserSearch';
-  const entity = provider.entity.trim();
-  return entity ? `/api/${entity}` : '';
+  const area = resolveMapProviderArea(provider);
+  return area ? `/api/${area.area}/${area.controller}` : '';
 }
 
 /**
- * 关联表候选查询参数
+ * 关联表候选查询参数（实体列表）
  *
  * @param provider 关联表信息
  * @param keyword 用户输入的关键字
- * @returns 用户走 `key`，其余实体走 `q` 并限制 20 条
+ * @returns `q` 检索词并限制 20 条
  */
 export function mapProviderQuery(provider: MapProviderMeta | null | undefined, keyword: string): Record<string, unknown> {
+  if (isUserProvider(provider)) return mapProviderUserQuery(keyword);
   const text = (keyword ?? '').trim();
-  if (isUserProvider(provider)) return { key: text || undefined };
   return { q: text || undefined, pageSize: 20 };
 }
 

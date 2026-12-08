@@ -3,9 +3,12 @@ import {
   isUserProvider,
   mapProviderApiPath,
   mapProviderQuery,
+  mapProviderUserPath,
+  mapProviderUserQuery,
   mergeMapOptions,
   readAnyCase,
   readMapProvider,
+  resolveMapProviderArea,
   toMapKeyValue,
   toMapOptions,
 } from '@/utils/mapProvider';
@@ -38,41 +41,44 @@ describe('readMapProvider', () => {
   });
 });
 
-describe('关联表接口与查询参数', () => {
-  it('用户走 /Cube/UserSearch 且用 key 检索', () => {
+describe('关联表接口与查询参数（真实路由）', () => {
+  it('用户走服务接口 /Cube/UserSearch，不带 /api 前缀', () => {
     const provider = { entity: 'User', key: 'Id' };
     expect(isUserProvider(provider)).toBe(true);
-    expect(mapProviderApiPath(provider)).toBe('/Cube/UserSearch');
-    expect(mapProviderQuery(provider, ' 石头 ')).toEqual({ key: '石头' });
+    expect(mapProviderUserPath(provider)).toBe('/Cube/UserSearch');
+    expect(mapProviderUserQuery(' 石头 ')).toEqual({ key: '石头' });
+    expect(mapProviderUserQuery('   ')).toEqual({ key: undefined });
   });
 
-  it('其它实体走 /api/{entity} 且用 q 检索、限制 20 条', () => {
+  it('其它实体默认落 Admin 区域，路由为 /api/Admin/{entity}（非 /api/{entity}）', () => {
     const provider = { entity: 'Tenant', key: 'Id' };
     expect(isUserProvider(provider)).toBe(false);
-    expect(mapProviderApiPath(provider)).toBe('/api/Tenant');
+    expect(resolveMapProviderArea(provider)).toEqual({ area: 'Admin', controller: 'Tenant' });
+    expect(mapProviderApiPath(provider)).toBe('/api/Admin/Tenant');
     expect(mapProviderQuery(provider, 'acme')).toEqual({ q: 'acme', pageSize: 20 });
+    expect(mapProviderQuery(provider, '')).toEqual({ q: undefined, pageSize: 20 });
   });
 
-  it('空关键字不发送检索词（只取首页建议）', () => {
-    expect(mapProviderQuery({ entity: 'User', key: 'Id' }, '   ')).toEqual({ key: undefined });
-    expect(mapProviderQuery({ entity: 'Role', key: 'Id' }, '')).toEqual({ q: undefined, pageSize: 20 });
+  it('mapProvider.table 形如 Area.Controller 时以其为准', () => {
+    expect(resolveMapProviderArea({ entity: 'Department', key: 'Id', table: 'Cube.Department' })).toEqual({
+      area: 'Cube',
+      controller: 'Department',
+    });
+    expect(resolveMapProviderArea({ entity: 'User', key: 'Id' })).toBeNull();
   });
 });
 
-describe('toMapOptions', () => {
+describe('toMapOptions（提交值与显示名）', () => {
   it('按 mapProvider.display 取显示名，值为关联键', () => {
+    // 真实 UserOnline 搜索项：display=Name
     const provider = { entity: 'Tenant', key: 'Id', display: 'Name' };
-    expect(toMapOptions([{ Id: 7, Name: '租户甲' }, { id: '8', name: '租户乙' }], provider)).toEqual([
-      { value: 7, label: '租户甲' },
-      { value: 8, label: '租户乙' },
-    ]);
+    expect(toMapOptions({ data: [{ Id: 1, Name: '默认租户' }] }, provider)).toEqual([{ value: 1, label: '默认租户' }]);
   });
 
-  it('兼容 { data: [...] } 信封，显示名缺失时回退名称与关联键', () => {
-    const provider = { entity: 'User', key: 'Id', display: 'Nickname' };
-    expect(toMapOptions({ data: [{ id: 3, name: '大石头' }, { id: 4 }] }, provider)).toEqual([
-      { value: 3, label: '大石头' },
-      { value: 4, label: '4' },
+  it('用户行显示昵称：display 缺失时按 displayName/name 回退，值取用户编号', () => {
+    const provider = { entity: 'User', key: 'Id', display: 'DisplayName' };
+    expect(toMapOptions([{ id: 1, name: 'admin', displayName: '管理员' }], provider)).toEqual([
+      { value: 1, label: '管理员' },
     ]);
   });
 

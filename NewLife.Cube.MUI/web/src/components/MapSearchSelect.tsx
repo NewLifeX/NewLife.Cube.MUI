@@ -12,9 +12,12 @@ import api from '@/api';
 import { t } from '@/i18n';
 import { createRequestGate } from '@/utils/requestGate';
 import {
-  mapProviderApiPath,
+  isUserProvider,
   mapProviderQuery,
+  mapProviderUserPath,
+  mapProviderUserQuery,
   mergeMapOptions,
+  resolveMapProviderArea,
   toMapKeyValue,
   toMapOptions,
   type MapOption,
@@ -66,10 +69,18 @@ export default function MapSearchSelect({
     const current = requestGate.next();
     setLoading(true);
     try {
-      const res = await api.client.get(mapProviderApiPath(provider), { params: mapProviderQuery(provider, keyword) });
+      // 用户走服务接口 `/Cube/UserSearch`（服务前缀不带 /api，实测 /api/Cube/UserSearch 404）；
+      // 其它实体走实体列表 `/api/Admin/{entity}`（实测 /api/{entity} 404、/api/Admin/{entity}/Index 500）。
+      const res = isUserProvider(provider)
+        ? await api.client.get(mapProviderUserPath(provider), { params: mapProviderUserQuery(keyword) })
+        : await api.page.getList<Record<string, unknown>>(
+            `/Admin/${resolveMapProviderArea(provider)?.controller ?? provider.entity}`,
+            mapProviderQuery(provider, keyword),
+          );
       if (!requestGate.isCurrent(current)) return;
       setSearchError('');
-      setOptions((prev) => mergeMapOptions(toMapOptions(res?.data, provider), prev, selectedRef.current));
+      const rows = res && typeof res === 'object' && 'data' in res ? (res as { data?: unknown }).data : res;
+      setOptions((prev) => mergeMapOptions(toMapOptions(rows, provider), prev, selectedRef.current));
     } catch {
       // 失败时保留已有选中项并明确提示，避免把网络错误伪装成「无匹配」
       if (requestGate.isCurrent(current)) {
