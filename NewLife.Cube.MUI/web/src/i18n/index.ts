@@ -264,6 +264,7 @@ const zhTW: Dictionary = {
   // 关联字段远程搜索（SPA-20r）
   输入关键字搜索: '輸入關鍵字搜尋',
   关联搜索失败请重试: '關聯搜尋失敗，請重試',
+  '未找到匹配项，请换个关键字': '未找到符合項目，請換個關鍵字',
 
   // Cron 表达式编辑器（SPA-34r）
   'Cron 秒': '秒',
@@ -988,6 +989,7 @@ const enUS: Dictionary = {
   // 关联字段远程搜索（SPA-20r）
   输入关键字搜索: 'Type keywords to search',
   '关联搜索失败请重试': 'Failed to search related records. Try again.',
+  '未找到匹配项，请换个关键字': 'No matching records. Try a different keyword.',
 
   // Cron 表达式编辑器（SPA-34r）
   'Cron 秒': 'Sec',

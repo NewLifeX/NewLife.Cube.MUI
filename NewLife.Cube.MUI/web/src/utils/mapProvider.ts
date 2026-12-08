@@ -86,11 +86,19 @@ export interface MapProviderArea {
 }
 
 /**
+ * 已知不在 Admin 区域的实体（区域 → 控制器）
+ *
+ * 实测：`/api/Admin/Area` → 404，`/api/Cube/Area` → 200。`Area` 与 `CronJob` 等同属 Cube 区。
+ */
+const CUBE_AREA_ENTITIES = new Set(['area', 'cronjob', 'widget', 'app']);
+
+/**
  * 解析关联表的区域与控制器
  *
  * 实体列表真实路由是 `/api/{area}/{controller}`。`mapProvider` 只给实体名，
  * 默认落在 Admin 区域（实测 `/api/Admin/Tenant` 可用，`/api/Tenant` 与
- * `/api/Admin/Tenant/Index` 分别 404 与 500）。`table` 形如 `Area.Controller` 时以其为准。
+ * `/api/Admin/Tenant/Index` 分别 404 与 500）。`table` 形如 `Area.Controller` 时以其为准；
+ * `Area`/`CronJob` 等已知实体落 Cube 区，避免跨区域 404。
  *
  * 返回的是**不带 `/api` 前缀**的路径：服务客户端（`/Cube/*`）与实体客户端
  * （自动补 `/api`）都能直接使用。
@@ -107,6 +115,8 @@ export function resolveMapProviderArea(provider: MapProviderMeta | null | undefi
   // 形如 Area.Controller（点号分隔）或 Area/Controller
   const match = /^([\w]+)[./]([\w]+)$/.exec(table);
   if (match) return { area: match[1], controller: match[2] };
+  // 已知 Cube 区实体（Area/CronJob/Widget/App）走 /api/Cube/{entity}
+  if (CUBE_AREA_ENTITIES.has(entity.toLowerCase())) return { area: 'Cube', controller: entity };
   return { area: 'Admin', controller: entity };
 }
 
@@ -147,14 +157,19 @@ export function mapProviderApiPath(provider: MapProviderMeta | null | undefined)
 /**
  * 关联表候选查询参数（实体列表）
  *
+ * 关键字参数必须用 **`key`**：实测（带 token，同一后端）`?q=admin` 在 Department/Role/Tenant
+ * 上 `totalCount=0` 且不报错，`?key=admin` 才有数据——`q` 只在 User/Area 这类自定义
+ * `Search` 的控制器上生效。这里同时带 `q`，让自定义 `Search` 的实体（如 `Area`）也能命中；
+ * 多余参数会被忽略。非空输入时两者都填，避免出现“静默空列表”。
+ *
  * @param provider 关联表信息
  * @param keyword 用户输入的关键字
- * @returns `q` 检索词并限制 20 条
+ * @returns `q` 与 `key` 双写并限制 20 条
  */
 export function mapProviderQuery(provider: MapProviderMeta | null | undefined, keyword: string): Record<string, unknown> {
   if (isUserProvider(provider)) return mapProviderUserQuery(keyword);
   const text = (keyword ?? '').trim();
-  return { q: text || undefined, pageSize: 20 };
+  return { q: text || undefined, key: text || undefined, pageSize: 20 };
 }
 
 /** 关联候选项（值为提交给后端的关联键） */

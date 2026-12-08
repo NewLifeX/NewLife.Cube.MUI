@@ -13,6 +13,7 @@ import { t } from '@/i18n';
 import { createRequestGate } from '@/utils/requestGate';
 import {
   isUserProvider,
+  mapProviderApiPath,
   mapProviderQuery,
   mapProviderUserPath,
   mapProviderUserQuery,
@@ -64,27 +65,35 @@ export default function MapSearchSelect({
   const selectedKey = toMapKeyValue(value);
   const selectedRef = useRef(selectedKey);
   selectedRef.current = selectedKey;
+  const optionsRef = useRef<MapOption[]>(options);
+  optionsRef.current = options;
+
+  /** 是否「有输入但零命中」：必须显式提示，不能静默空列表 */
+  const [emptyHint, setEmptyHint] = useState('');
 
   const load = async (keyword: string) => {
     const current = requestGate.next();
+    const text = (keyword ?? '').trim();
     setLoading(true);
     try {
       // 用户走服务接口 `/Cube/UserSearch`（服务前缀不带 /api，实测 /api/Cube/UserSearch 404）；
-      // 其它实体走实体列表 `/api/Admin/{entity}`（实测 /api/{entity} 404、/api/Admin/{entity}/Index 500）。
+      // 其它实体走实体列表 `/api/{area}/{controller}`，`Area` 等在 Cube 区。
       const res = isUserProvider(provider)
-        ? await api.client.get(mapProviderUserPath(provider), { params: mapProviderUserQuery(keyword) })
-        : await api.page.getList<Record<string, unknown>>(
-            `/Admin/${resolveMapProviderArea(provider)?.controller ?? provider.entity}`,
-            mapProviderQuery(provider, keyword),
-          );
+        ? await api.client.get(mapProviderUserPath(provider), { params: mapProviderUserQuery(text) })
+        : await api.page.getList<Record<string, unknown>>(mapProviderApiPath(provider), mapProviderQuery(provider, text));
       if (!requestGate.isCurrent(current)) return;
       setSearchError('');
       const rows = res && typeof res === 'object' && 'data' in res ? (res as { data?: unknown }).data : res;
-      setOptions((prev) => mergeMapOptions(toMapOptions(rows, provider), prev, selectedRef.current));
+      const next = mergeMapOptions(toMapOptions(rows, provider), optionsRef.current, selectedRef.current);
+      setOptions(next);
+      // 有输入但没有任何候选（且不是当前选中项）→ 明确提示「未找到匹配项」
+      const matched = next.some((item) => (item.label || '').toLowerCase().includes(text.toLowerCase()) || String(item.value) === String(selectedRef.current));
+      setEmptyHint(text && !matched ? t('未找到匹配项，请换个关键字') : '');
     } catch {
       // 失败时保留已有选中项并明确提示，避免把网络错误伪装成「无匹配」
       if (requestGate.isCurrent(current)) {
         setSearchError(t('关联搜索失败请重试'));
+        setEmptyHint('');
         setOptions((prev) => mergeMapOptions([], prev, selectedRef.current));
       }
     } finally {
@@ -151,14 +160,14 @@ export default function MapSearchSelect({
         if (!options.length && !loading) void load('');
       }}
       loadingText={t('加载中…')}
-      noOptionsText={searchError || t('暂无数据')}
+      noOptionsText={searchError || emptyHint || t('未找到匹配项，请换个关键字')}
       renderInput={(params) => (
         <TextField
           {...params}
           label={label}
           placeholder={placeholder || t('输入关键字搜索')}
           error={!!error || !!searchError}
-          helperText={error || searchError}
+          helperText={error || searchError || emptyHint || undefined}
         />
       )}
     />

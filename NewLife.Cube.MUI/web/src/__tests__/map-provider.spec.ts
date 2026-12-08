@@ -50,13 +50,26 @@ describe('关联表接口与查询参数（真实路由）', () => {
     expect(mapProviderUserQuery('   ')).toEqual({ key: undefined });
   });
 
-  it('其它实体默认落 Admin 区域，路由为 /api/Admin/{entity}（非 /api/{entity}）', () => {
+  it('其它实体默认落 Admin 区域，路由为 /Admin/{entity}', () => {
     const provider = { entity: 'Tenant', key: 'Id' };
     expect(isUserProvider(provider)).toBe(false);
     expect(resolveMapProviderArea(provider)).toEqual({ area: 'Admin', controller: 'Tenant' });
     expect(mapProviderApiPath(provider)).toBe('/Admin/Tenant');
-    expect(mapProviderQuery(provider, 'acme')).toEqual({ q: 'acme', pageSize: 20 });
-    expect(mapProviderQuery(provider, '')).toEqual({ q: undefined, pageSize: 20 });
+  });
+
+  it('关键字参数用 key（同时带 q 以兼容自定义 Search 的实体）', () => {
+    const provider = { entity: 'Tenant', key: 'Id' };
+    // 实测：?q=admin → 0 行（静默空），?key=admin → 有数据
+    expect(mapProviderQuery(provider, '默认')).toEqual({ q: '默认', key: '默认', pageSize: 20 });
+    expect(mapProviderQuery(provider, '  ')).toEqual({ q: undefined, key: undefined, pageSize: 20 });
+    // 用户分支仍走 key
+    expect(mapProviderQuery({ entity: 'User', key: 'Id' }, 'admin')).toEqual({ key: 'admin' });
+  });
+
+  it('跨区域：Area/CronJob 走 /api/Cube/{entity}，避免 Admin 区 404', () => {
+    expect(resolveMapProviderArea({ entity: 'Area', key: 'Id' })).toEqual({ area: 'Cube', controller: 'Area' });
+    expect(mapProviderApiPath({ entity: 'Area', key: 'Id' })).toBe('/Cube/Area');
+    expect(mapProviderApiPath({ entity: 'Department', key: 'Id' })).toBe('/Admin/Department');
   });
 
   it('mapProvider.table 形如 Area.Controller 时以其为准', () => {
