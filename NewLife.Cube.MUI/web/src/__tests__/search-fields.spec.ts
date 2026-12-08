@@ -5,9 +5,11 @@ import {
   isUserSearchField,
   keepSelectedUser,
   mergeUserOptions,
+  planSearchField,
   splitSearchFields,
   toUserOption,
   toUserId,
+  visibleSearchMappings,
 } from '@/utils/searchFields';
 
 function field(name: string, extra: Record<string, unknown> = {}): FieldMapping {
@@ -109,3 +111,56 @@ describe('isUserFormField', () => {
     expect(isUserFormField(field('OwnerName', { itemType: 'user', mapField: 'OwnerId' }))).toBe(true);
   });
 });
+
+describe('planSearchField（SPA-20r 外键搜索不退化）', () => {
+  it('有关联表映射且有数据源：渲染下拉，提交关联键', () => {
+    const plan = planSearchField(
+      field('TenantName', {
+        mapField: 'TenantId',
+        mapProvider: { entity: 'Tenant', key: 'Id' },
+        dataSource: { '1': '租户一' },
+      }),
+    );
+    expect(plan).toEqual({
+      kind: 'select',
+      provider: { entity: 'Tenant', key: 'Id', display: undefined, table: undefined },
+      names: ['TenantId'],
+    });
+  });
+
+  it('有关联表映射但无数据源：远程模糊搜索，提交关联键', () => {
+    const plan = planSearchField(
+      field('TenantName', { mapField: 'TenantId', mapProvider: { entity: 'Tenant', key: 'Id', display: 'Name' } }),
+    );
+    expect(plan.kind).toBe('map');
+    expect(plan.names).toEqual(['TenantId']);
+    expect(plan.provider?.entity).toBe('Tenant');
+  });
+
+  it('纯数值列无数据源无映射：不渲染该搜索项', () => {
+    expect(planSearchField(field('Amount', { typeName: 'Decimal' })).kind).toBe('hidden');
+    expect(planSearchField(field('Count', { typeName: 'Int32' })).kind).toBe('hidden');
+    // 有数据源的数值列仍渲染下拉
+    expect(planSearchField(field('Status', { typeName: 'Int32', dataSource: { '1': '开' } })).kind).toBe('select');
+  });
+
+  it('区间、关键字与用户字段保持原有语义', () => {
+    expect(planSearchField(field('CreateTime', { typeName: 'DateTime', kind: 'range', end: 'CreateTimeEnd' }))).toEqual({
+      kind: 'range',
+      names: ['CreateTime', 'CreateTimeEnd'],
+    });
+    expect(planSearchField(field('q', { kind: 'keyword' })).kind).toBe('keyword');
+    expect(planSearchField(field('UserId', { itemType: 'user' })).kind).toBe('user');
+    expect(planSearchField(field('Name', { typeName: 'String' })).kind).toBe('input');
+  });
+
+  it('visibleSearchMappings 过滤掉不渲染的数值列', () => {
+    const fields = [
+      field('Name', { typeName: 'String' }),
+      field('Amount', { typeName: 'Decimal' }),
+      field('TenantName', { mapField: 'TenantId', mapProvider: { entity: 'Tenant', key: 'Id' } }),
+    ];
+    expect(visibleSearchMappings(fields).map((item) => item.field.name)).toEqual(['Name', 'TenantName']);
+  });
+});
+

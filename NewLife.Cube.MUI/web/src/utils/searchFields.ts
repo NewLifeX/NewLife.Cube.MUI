@@ -4,7 +4,8 @@
  * 关键字项（kind=keyword）固定在查询按钮左侧，不参与条件折叠；
  * itemType=user 的字段走 `/Cube/UserSearch` 远程模糊选择，提交用户编号。
  */
-import type { FieldMapping } from '@newlifex/cube';
+import { hasDataSource, mapValueKey, type FieldMapping } from '@newlifex/cube';
+import { readMapProvider, type MapProviderMeta } from '@/utils/mapProvider';
 
 /** 搜索字段分组 */
 export interface SearchFieldGroups {
@@ -12,6 +13,82 @@ export interface SearchFieldGroups {
   keyword?: FieldMapping;
   /** 普通条件（含区间），保持元数据顺序 */
   conditions: FieldMapping[];
+}
+
+/** 搜索项渲染类型 */
+export type SearchFieldKind =
+  /** 关键字框（kind=keyword） */
+  | 'keyword'
+  /** itemType=user 的远程用户选择 */
+  | 'user'
+  /** 有 dataSource 的本地下拉 */
+  | 'select'
+  /** 有 mapProvider 但无 dataSource：远程模糊搜索，提交关联键 */
+  | 'map'
+  /** 日期/时间/数值区间，渲染起止两个输入 */
+  | 'range'
+  /** 普通单值输入 */
+  | 'input'
+  /** 无数据源、无映射的纯数值列：按约定不渲染该搜索项 */
+  | 'hidden';
+
+/** 搜索项归一结果 */
+export interface SearchFieldPlan {
+  /** 渲染类型 */
+  kind: SearchFieldKind;
+  /** 关联表信息（kind=map 时有效） */
+  provider?: MapProviderMeta;
+  /** 提交参数名：关联字段取 `mapField`，区间取起止两段 */
+  names: string[];
+}
+
+/** 数值类 CLR 类型（无数据源时区间查询无意义） */
+const NUMERIC_TYPE_NAMES = new Set(['int32', 'int64', 'int16', 'double', 'single', 'decimal', 'byte']);
+
+/**
+ * 解析搜索项的渲染方式（SPA-20r）
+ *
+ * 外键搜索项绝不能退化成「最小值/最大值」数字区间：
+ * 有关联表映射时，有 `dataSource` 用下拉，仅有 `mapProvider` 时用远程模糊搜索，提交关联键；
+ * 无数据源、无映射的纯数值列按约定不渲染。
+ *
+ * @param mapping 搜索字段映射
+ * @returns 渲染类型与提交参数名
+ */
+export function planSearchField(mapping: FieldMapping): SearchFieldPlan {
+  const field = mapping.field;
+  if (field.kind === 'keyword') return { kind: 'keyword', names: [field.name] };
+  if (isUserSearchField(mapping)) return { kind: 'user', names: [field.name] };
+
+  // 外键映射：有数据源渲染下拉，仅有 mapProvider 走远程模糊搜索，都不提交区间
+  const provider = readMapProvider(field);
+  if (field.mapField && provider) {
+    if (hasDataSource(field)) {
+      return { kind: 'select', provider, names: [mapValueKey(field)] };
+    }
+    return { kind: 'map', provider, names: [mapValueKey(field)] };
+  }
+
+  const range = field.kind === 'range' && field.end ? [field.name, field.end] : null;
+  if (range) return { kind: 'range', names: range };
+
+  // 无数据源、无映射的数值列：区间查询对运维无意义，按约定不显示该搜索项
+  if (NUMERIC_TYPE_NAMES.has(String(field.typeName ?? '').trim().toLowerCase()) && !hasDataSource(field)) {
+    return { kind: 'hidden', names: [field.name] };
+  }
+
+  if (hasDataSource(field)) return { kind: 'select', names: [field.name] };
+  return { kind: 'input', names: [field.name] };
+}
+
+/**
+ * 过滤掉不渲染的搜索项（hidden）
+ *
+ * @param fields 搜索字段
+ * @returns 可渲染的搜索字段
+ */
+export function visibleSearchMappings(fields: FieldMapping[]): FieldMapping[] {
+  return fields.filter((mapping) => planSearchField(mapping).kind !== 'hidden');
 }
 
 /**
