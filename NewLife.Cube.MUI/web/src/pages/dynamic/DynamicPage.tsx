@@ -106,7 +106,7 @@ import { isUserSearchField, planSearchField, splitSearchFields } from '@/utils/s
 import { columnCellStyle, planColumnWidth, shouldShowFullText } from '@/utils/columnWidth';
 import { chartsNeedMap, probeCharts } from '@/utils/chartGate';
 import { CHINA_MAP_NAME, ensureChinaMap, normalizeMapChartOption } from '@/utils/chinaMap';
-import { isAuditList, classifyFieldPurpose as classifyPurpose, isDetailColumn, orderAuditFields } from '@/utils/logView';
+import { isAuditList, classifyFieldPurpose as classifyPurpose, isDetailColumn, orderAuditFields, toDetailText } from '@/utils/logView';
 import { formatFieldValue, formatJsonText, resolveCellControl } from '@/utils/format';
 import { coerceFormValues, groupFieldsByCategory, normalizeFormModel, validateFormFields } from '@/utils/form';
 import { blobExt, dateStamp, downloadBlob } from '@/utils/download';
@@ -173,6 +173,16 @@ function isSortable(field: FieldMapping): boolean {
 
 const FORMAT_EXT: Record<string, string> = { Excel: '.xlsx', Csv: '.csv', Json: '.json', Xml: '.xml', Zip: '.zip' };
 
+/** 审计详情单元格：单行省略 + 悬浮看全文（内容可能很长，不挂载富文本） */
+function AuditDetailCell({ text, plan }: { text: string; plan: ReturnType<typeof planColumnWidth> }) {
+  if (!text) return <>—</>;
+  const body = (
+    <Box component="span" sx={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+      {text}
+    </Box>
+  );
+  return plan.ellipsis ? <Tooltip title={text}>{body}</Tooltip> : body;
+}
 export default function DynamicPage() {
   const location = useLocation();
   const type = location.pathname.replace(/\/+$/, '') || '/';
@@ -907,6 +917,12 @@ export default function DynamicPage() {
 
     const custom = getFieldRenderer(field.view);
     if (custom) return custom(value, field, row);
+
+    // 审计详情列（Remark, itemType=html）：压成纯文本，避免 HTML 判空后整列空白（SPA-66r）
+    if (auditList && classifyPurpose(field) === 'detail') {
+      const detail = toDetailText(value);
+      return <AuditDetailCell text={detail} plan={plan} />;
+    }
 
     if (field.dataSource && Object.keys(field.dataSource).length) {
       return String(field.dataSource[String(value ?? '')] ?? value ?? '');

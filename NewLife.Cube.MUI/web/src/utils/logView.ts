@@ -12,8 +12,8 @@ import type { DataField } from '@newlifex/cube';
 /** 字段的首要用途分类（与具体实体解耦，按字段名识别） */
 export type FieldPurpose = 'verdict' | 'detail' | 'trace' | 'normal';
 
-/** 结论列字段名（后端把 Success 重命名为 Result，两种命名都识别） */
-const VERDICT_NAMES = ['success', 'succeeded', 'result', 'passed'];
+/** 结论列字段名（后端把 Success 重命名为 Result 只改 displayName，字段名仍是 success/result） */
+const VERDICT_NAMES = ['success', 'succeeded', 'result', 'passed', 'ok', 'failed'];
 
 /** 详细信息列字段名 */
 const DETAIL_NAMES = ['remark', 'message', 'detail', 'details', 'content', 'exception'];
@@ -23,6 +23,9 @@ const TRACE_NAMES = ['traceid', 'trace'];
 
 /**
  * 判断字段用途
+ *
+ * 只按真实字段名（`field.name`）判定，绝不按 `displayName`：
+ * 日志的结论列字段名是 `Success`，后端只把显示名改成 `Result`。
  *
  * @param field 字段元数据
  * @returns 结论 / 详情 / 追踪 / 普通
@@ -71,4 +74,31 @@ export function orderAuditFields<T extends { field: DataField }>(fields: T[]): T
  */
 export function isDetailColumn(field: DataField, audit: boolean): boolean {
   return audit && classifyFieldPurpose(field) === 'detail';
+}
+
+/** HTML 标签剥离，用于把富文本详情压成单行纯文本 */
+const HTML_TAG = /<[^>]*>/g;
+/** 常见 HTML 实体 */
+const HTML_ENTITY: Record<string, string> = {
+  '&nbsp;': ' ',
+  '&lt;': '<',
+  '&gt;': '>',
+  '&amp;': '&',
+  '&quot;': '"',
+  '&#39;': "'",
+};
+
+/**
+ * 把富文本详情（`itemType=html` 的 Remark 等）压成单行纯文本
+ *
+ * 日志详情列是 HTML，直接按普通文本渲染会得到空串（`resolveCellControl` 判为 html 时
+ * 原样返回 undefined/空），审计时看不到任何信息。这里剥掉标签与实体，交给省略样式展示。
+ *
+ * @param value 原始值
+ * @returns 单行纯文本
+ */
+export function toDetailText(value: unknown): string {
+  if (value === null || value === undefined) return '';
+  const text = String(value).replace(HTML_TAG, ' ').replace(/&[a-z#0-9]+;/gi, (entity) => HTML_ENTITY[entity.toLowerCase()] ?? entity);
+  return text.replace(/\s+/g, ' ').trim();
 }
