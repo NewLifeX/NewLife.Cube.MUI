@@ -84,21 +84,19 @@ export function planColumnWidth(field: DataField | null | undefined, fallbackWid
 /**
  * 生成 MUI TableCell 的列宽样式
  *
- * 区间列使用 `maxWidth` + 省略号；定宽列保持原 `width`/`minWidth` 组合（与既有行为一致）。
+ * 区间列不写死 `width`（交给内容撑开），只给 `minWidth`/`maxWidth` 上下界；
+ * 超上限时 `overflow:hidden` + `text-overflow:ellipsis` 省略。表头与表体单元格必须
+ * 使用同一份样式：只给表体 `onCell` 加宽度时表头不会跟着收窄，列宽也就落不到实处。
  *
  * @param plan 列宽策略
- * @returns 可直接展开到 sx 的样式对象
+ * @returns 可直接展开到 sx / style 的样式对象
  */
 export function columnCellSx(plan: ColumnWidthPlan): Record<string, unknown> {
   if (!plan.ranged) {
     return { width: plan.width, minWidth: plan.width };
   }
   const sx: Record<string, unknown> = {};
-  if (plan.minWidth !== undefined) {
-    sx.minWidth = plan.minWidth;
-    // 有最小宽度时一并作为 width 下界，长内容才会真正撑开而不是被压缩
-    sx.width = plan.minWidth;
-  }
+  if (plan.minWidth !== undefined) sx.minWidth = plan.minWidth;
   if (plan.maxWidth !== undefined) sx.maxWidth = plan.maxWidth;
   if (plan.ellipsis) {
     sx.whiteSpace = 'nowrap';
@@ -106,6 +104,30 @@ export function columnCellSx(plan: ColumnWidthPlan): Record<string, unknown> {
     sx.textOverflow = 'ellipsis';
   }
   return sx;
+}
+
+/**
+ * 生成 MUI TableCell 的内联 style（表头/表体通用，可被 getComputedStyle 读取）
+ *
+ * 与 {@link columnCellSx} 同口径，保留为纯数字像素的可读形式，便于断言与调试。
+ *
+ * @param plan 列宽策略
+ * @returns 内联样式
+ */
+export function columnCellStyle(plan: ColumnWidthPlan): Record<string, string | number> {
+  if (!plan.ranged) {
+    if (plan.width === undefined) return {};
+    return { width: plan.width, minWidth: plan.width };
+  }
+  const style: Record<string, string | number> = {};
+  if (plan.minWidth !== undefined) style.minWidth = plan.minWidth;
+  if (plan.maxWidth !== undefined) style.maxWidth = plan.maxWidth;
+  if (plan.ellipsis) {
+    style.whiteSpace = 'nowrap';
+    style.overflow = 'hidden';
+    style.textOverflow = 'ellipsis';
+  }
+  return style;
 }
 
 /**

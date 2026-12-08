@@ -103,7 +103,7 @@ import { useUserStore } from '@/stores/user';
 import { applyColumnPrefs, filterVisibleFields, loadColumnPrefs, type ColumnPrefs } from '@/utils/columnPrefs';
 import { buildTreeRows, detectTreeField, type TreeRow } from '@/utils/treeData';
 import { isUserSearchField, planSearchField, splitSearchFields } from '@/utils/searchFields';
-import { columnCellSx, planColumnWidth, shouldShowFullText } from '@/utils/columnWidth';
+import { columnCellStyle, planColumnWidth, shouldShowFullText } from '@/utils/columnWidth';
 import { chartsNeedMap, probeCharts } from '@/utils/chartGate';
 import { CHINA_MAP_NAME, ensureChinaMap, normalizeMapChartOption } from '@/utils/chinaMap';
 import { isAuditList, classifyFieldPurpose as classifyPurpose, isDetailColumn, orderAuditFields } from '@/utils/logView';
@@ -1108,10 +1108,7 @@ export default function DynamicPage() {
               <TableCell
                 key={mapping.field.name}
                 align={resolveColumnAlign(mapping.field)}
-                sx={{
-                  ...columnCellSx(plan),
-                  ...(pinnedSx(mapping.field.name) as object),
-                }}
+                style={columnCellStyle(plan)}
               >
                 {index === 0 ? (
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, pl: level * 2 }}>
@@ -1481,11 +1478,7 @@ export default function DynamicPage() {
                     <TableCell
                       key={field.name}
                       align={resolveColumnAlign(field)}
-                      sx={{
-                        ...columnCellSx(plan),
-                        ...(plan.ranged ? { whiteSpace: 'nowrap' } : {}),
-                        ...(pinnedSx(field.name) as object),
-                      }}
+                      style={columnCellStyle(plan)}
                     >
                       {isSortable(mapping) ? (
                         <TableSortLabel
@@ -1536,10 +1529,7 @@ export default function DynamicPage() {
                           <TableCell
                             key={mapping.field.name}
                             align={resolveColumnAlign(mapping.field)}
-                            sx={{
-                              ...columnCellSx(planOf(mapping)),
-                              ...(pinnedSx(mapping.field.name) as object),
-                            }}
+                            style={columnCellStyle(planOf(mapping))}
                           >
                             {renderCell(row, mapping)}
                           </TableCell>

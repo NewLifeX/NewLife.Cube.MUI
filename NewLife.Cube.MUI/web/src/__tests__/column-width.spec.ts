@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DataField } from '@newlifex/cube';
-import { columnCellSx, planColumnWidth, readColumnWidthRange, shouldShowFullText } from '@/utils/columnWidth';
+import { columnCellStyle, columnCellSx, planColumnWidth, readColumnWidthRange, shouldShowFullText } from '@/utils/columnWidth';
 
 function field(extra: Record<string, unknown> = {}): DataField {
   return { name: 'Remark', displayName: '详细信息', ...extra } as DataField;
@@ -43,14 +43,41 @@ describe('planColumnWidth', () => {
   });
 });
 
-describe('columnCellSx', () => {
-  it('区间列使用最小/最大宽度与省略号', () => {
-    const sx = columnCellSx(planColumnWidth(field({ minWidth: 120, columnMaxWidth: 220 })));
-    expect(sx).toMatchObject({ minWidth: 120, width: 120, maxWidth: 220, textOverflow: 'ellipsis', overflow: 'hidden' });
+describe('columnCellSx / columnCellStyle（真实字段值）', () => {
+  const real = (name: string, minWidth?: number, columnMaxWidth?: number) =>
+    field({ name, minWidth, columnMaxWidth });
+
+  it('Remark 320-640：不输出固定 width，表头与表体拿到同一组上下界', () => {
+    const plan = planColumnWidth(real('Remark', 320, 640));
+    expect(plan).toEqual({ ranged: true, width: undefined, minWidth: 320, maxWidth: 640, ellipsis: true });
+    // 区间列绝不能再写死 width（否则内容不会撑开）
+    expect(columnCellSx(plan)).not.toHaveProperty('width');
+    expect(columnCellStyle(plan)).toEqual({
+      minWidth: 320,
+      maxWidth: 640,
+      whiteSpace: 'nowrap',
+      overflow: 'hidden',
+      textOverflow: 'ellipsis',
+    });
   });
 
-  it('未声明列按定宽返回', () => {
-    expect(columnCellSx(planColumnWidth(field(), 160))).toEqual({ width: 160, minWidth: 160 });
+  it('Action 120-220 / TraceId 80-160 / CreateTime 90-160 逐项命中', () => {
+    expect(columnCellStyle(planColumnWidth(real('Action', 120, 220)))).toMatchObject({ minWidth: 120, maxWidth: 220 });
+    expect(columnCellStyle(planColumnWidth(real('TraceId', 80, 160)))).toMatchObject({ minWidth: 80, maxWidth: 160 });
+    expect(columnCellStyle(planColumnWidth(real('CreateTime', 90, 160)))).toMatchObject({ minWidth: 90, maxWidth: 160 });
+  });
+
+  it('未声明区间的列（Category）保持原有定宽且不带省略', () => {
+    const plan = planColumnWidth(real('Category'), 160);
+    expect(plan.ranged).toBe(false);
+    expect(columnCellStyle(plan)).toEqual({ width: 160, minWidth: 160 });
+  });
+
+  it('区间列一定带省略样式，短内容不悬浮、长内容悬浮全文', () => {
+    const plan = planColumnWidth(real('Remark', 320, 640));
+    expect(columnCellStyle(plan).textOverflow).toBe('ellipsis');
+    expect(shouldShowFullText(plan, '短')).toBe(false);
+    expect(shouldShowFullText(plan, '一'.repeat(31))).toBe(true);
   });
 });
 
