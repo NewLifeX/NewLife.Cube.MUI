@@ -106,6 +106,7 @@ import { isUserSearchField, planSearchField, splitSearchFields } from '@/utils/s
 import { columnCellSx, planColumnWidth, shouldShowFullText } from '@/utils/columnWidth';
 import { chartsNeedMap, probeCharts } from '@/utils/chartGate';
 import { CHINA_MAP_NAME, ensureChinaMap, normalizeMapChartOption } from '@/utils/chinaMap';
+import { isAuditList, classifyFieldPurpose as classifyPurpose, isDetailColumn, orderAuditFields } from '@/utils/logView';
 import { formatFieldValue, formatJsonText, resolveCellControl } from '@/utils/format';
 import { coerceFormValues, groupFieldsByCategory, normalizeFormModel, validateFormFields } from '@/utils/form';
 import { blobExt, dateStamp, downloadBlob } from '@/utils/download';
@@ -327,14 +328,20 @@ export default function DynamicPage() {
   const visibleFields = useMemo(() => filterVisibleFields(allFields), [allFields]);
   const visibleNames = useMemo(() => visibleFields.map((field) => field.field.name), [visibleFields]);
 
+  // 审计型列表（同时具备结论列与详情列）按结论优先重排（SPA-66r）
+  const auditList = useMemo(() => isAuditList(listFieldsRaw), [listFieldsRaw]);
+  const displayFields = useMemo(
+    () => (auditList ? orderAuditFields(visibleFields) : visibleFields),
+    [auditList, visibleFields]);
+
   // 列宽策略：声明 minWidth/columnMaxWidth 的列按内容自适应，未声明的保持定宽（SPA-21s）
   const columnPlans = useMemo(() => {
     const map = new Map<string, ReturnType<typeof planColumnWidth>>();
-    for (const mapping of visibleFields) {
+    for (const mapping of displayFields) {
       map.set(mapping.field.name, planColumnWidth(mapping.field, resolveColumnWidth(mapping.field)));
     }
     return map;
-  }, [visibleFields]);
+  }, [displayFields]);
   const planOf = (mapping: FieldMapping) =>
     columnPlans.get(mapping.field.name) ?? planColumnWidth(mapping.field, resolveColumnWidth(mapping.field));
 
@@ -893,6 +900,11 @@ export default function DynamicPage() {
       : getFieldValue(row, field.name);
     const plan = planOf(mapping);
 
+    // 审计型列表的结论列：成功/失败做成醒目标签，比文字更先被看到（SPA-66r）
+    if (auditList && classifyPurpose(field) === 'verdict') {
+      return renderVerdict(value);
+    }
+
     const custom = getFieldRenderer(field.view);
     if (custom) return custom(value, field, row);
 
@@ -1006,6 +1018,22 @@ export default function DynamicPage() {
     return color ? <Box component="span" sx={{ color }}>{content}</Box> : content;
   };
 
+  /** 审计结论标签：成功绿 / 失败红，其它值原样展示（SPA-66r） */
+  const renderVerdict = (value: unknown) => {
+    const yes = value === true || value === 'true' || value === 1 || value === '1';
+    const no = value === false || value === 'false' || value === 0 || value === '0';
+    if (!yes && !no) return String(value ?? '—');
+    return (
+      <Chip
+        size="small"
+        color={yes ? 'success' : 'error'}
+        variant={yes ? 'filled' : 'outlined'}
+        label={yes ? t('成功') : t('审计失败')}
+        sx={{ fontWeight: 600, minWidth: 56 }}
+      />
+    );
+  };
+
   const rowStyle = (row: Record<string, unknown>) => {
     const key = Object.keys(row).find((name) => /^(rowcolor|rowbg|rowstyle)$/i.test(name));
     const value = key ? String(row[key] ?? '') : '';
@@ -1074,7 +1102,7 @@ export default function DynamicPage() {
               />
             </TableCell>
           ) : null}
-          {visibleFields.map((mapping, index) => {
+          {displayFields.map((mapping, index) => {
             const plan = planOf(mapping);
             return (
               <TableCell
@@ -1446,7 +1474,7 @@ export default function DynamicPage() {
                     />
                   </TableCell>
                 ) : null}
-                {visibleFields.map((mapping) => {
+                {displayFields.map((mapping) => {
                   const field = mapping.field;
                   const plan = planOf(mapping);
                   return (
@@ -1504,7 +1532,7 @@ export default function DynamicPage() {
                             />
                           </TableCell>
                         ) : null}
-                        {visibleFields.map((mapping) => (
+                        {displayFields.map((mapping) => (
                           <TableCell
                             key={mapping.field.name}
                             align={resolveColumnAlign(mapping.field)}
@@ -1550,7 +1578,7 @@ export default function DynamicPage() {
               {statData ? (
                 <TableRow sx={{ bgcolor: 'action.hover' }}>
                   {selectionEnabled ? <TableCell /> : null}
-                  {visibleFields.map((mapping) => (
+                  {displayFields.map((mapping) => (
                     <TableCell key={mapping.field.name} sx={{ fontWeight: 600 }}>
                       {mapping.field.primaryKey
                         ? t('合计')
@@ -1839,3 +1867,4 @@ export default function DynamicPage() {
     </Box>
   );
 }
+
