@@ -13,10 +13,10 @@ import { columnCellStyle, planColumnWidth } from '@/utils/columnWidth';
 
 /** 真实 /api/Admin/Log/meta 的列表字段（区间声明原样取自后端响应） */
 const LOG_COLUMNS = [
-  { name: 'Action', minWidth: 120, columnMaxWidth: 220 },
-  { name: 'Remark', minWidth: 320, columnMaxWidth: 640 },
-  { name: 'TraceId', minWidth: 80, columnMaxWidth: 160 },
-  { name: 'CreateTime', minWidth: 90, columnMaxWidth: 160 },
+  { name: 'Action', minWidth: 120, maxWidth: 220 },
+  { name: 'Remark', minWidth: 320, maxWidth: 640 },
+  { name: 'TraceId', minWidth: 80, maxWidth: 160 },
+  { name: 'CreateTime', minWidth: 90, maxWidth: 160 },
 ];
 
 /** 运行时样式断言：px 数值可能被 React 写成 `min-width:320px` */
@@ -62,7 +62,7 @@ describe('列宽真实渲染（表头 + 表体）', () => {
 
     for (const col of LOG_COLUMNS) {
       const expectedMin = `min-width:${col.minWidth}px`;
-      const expectedMax = `max-width:${col.columnMaxWidth}px`;
+      const expectedMax = `max-width:${col.maxWidth}px`;
       for (const tag of ['th', 'td'] as const) {
         const style = styleOf(html, tag, col.name);
         expect(style, `${tag} ${col.name} min-width`).toContain(expectedMin);

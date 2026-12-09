@@ -20,7 +20,7 @@
     "@mui/icons-material": "^9.6.0",
     "@emotion/react": "^11.14.0",
     "@emotion/styled": "^11.14.1",
-    "@newlifex/cube": "0.2.0",
+    "@newlifex/cube": "0.3.0",
     "echarts": "^6.1.0"
   },
   "devDependencies": {

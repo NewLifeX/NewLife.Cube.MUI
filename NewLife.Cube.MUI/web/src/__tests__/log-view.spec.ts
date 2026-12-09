@@ -10,14 +10,14 @@ describe('日志审计版式（真实 /api/Admin/Log/meta 形状）', () => {
   /** 真实 data.list 字段（顺序与字段名来自后端实测） */
   const realList = [
     { name: 'Category', displayName: '类别', typeName: 'String' },
-    { name: 'Action', displayName: '操作', typeName: 'String', minWidth: 120, columnMaxWidth: 220 },
-    { name: 'Remark', displayName: '详细信息', typeName: 'String', itemType: 'html', minWidth: 320, columnMaxWidth: 640 },
+    { name: 'Action', displayName: '操作', typeName: 'String', minWidth: 120, maxWidth: 220 },
+    { name: 'Remark', displayName: '详细信息', typeName: 'String', itemType: 'html', minWidth: 320, maxWidth: 640 },
     { name: 'LinkId', displayName: '链接', typeName: 'Int64' },
     // 关键：字段名仍是 Success，后端只把 displayName 改成 Result
     { name: 'Success', displayName: 'Result', typeName: 'Boolean' },
     { name: 'UserName', displayName: '用户名', typeName: 'String' },
-    { name: 'TraceId', displayName: '追踪', typeName: 'String', minWidth: 80, columnMaxWidth: 160 },
-    { name: 'CreateTime', displayName: '时间', typeName: 'DateTime', minWidth: 90, columnMaxWidth: 160 },
+    { name: 'TraceId', displayName: '追踪', typeName: 'String', minWidth: 80, maxWidth: 160 },
+    { name: 'CreateTime', displayName: '时间', typeName: 'DateTime', minWidth: 90, maxWidth: 160 },
   ].map((item) => ({ field: item as DataField }));
 
   it('识别结论、详情与追踪列', () => {

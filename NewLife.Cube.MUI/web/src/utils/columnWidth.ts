@@ -1,7 +1,7 @@
 /**
  * 列表列宽最小/最大自适应（SPA-21s）
  *
- * 后端 `ListField.MinWidth` / `ColumnMaxWidth` 以 `minWidth` / `columnMaxWidth` 下发：
+ * 后端 `ListField.MinWidth` / `MaxWidth` 以 `minWidth` / `maxWidth` 下发：
  * - 声明区间的列按内容在 [最小, 最大] 之间自动撑开，超过上限省略并可悬浮看全文；
  * - 未声明的列保持原有定宽（`resolveColumnWidth`），不受影响；
  * - 两值相等等价固定宽度；只声明最小/最大其一也按单侧生效。

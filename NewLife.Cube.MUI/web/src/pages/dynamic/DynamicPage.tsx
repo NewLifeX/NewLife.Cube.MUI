@@ -344,7 +344,7 @@ export default function DynamicPage() {
     () => (auditList ? orderAuditFields(visibleFields) : visibleFields),
     [auditList, visibleFields]);
 
-  // 列宽策略：声明 minWidth/columnMaxWidth 的列按内容自适应，未声明的保持定宽（SPA-21s）
+  // 列宽策略：声明 minWidth/maxWidth 的列按内容自适应，未声明的保持定宽（SPA-21s）
   const columnPlans = useMemo(() => {
     const map = new Map<string, ReturnType<typeof planColumnWidth>>();
     for (const mapping of displayFields) {

@@ -7,24 +7,24 @@ function field(extra: Record<string, unknown> = {}): DataField {
 }
 
 describe('readColumnWidthRange', () => {
-  it('读取 minWidth/columnMaxWidth 区间', () => {
-    expect(readColumnWidthRange(field({ minWidth: 320, columnMaxWidth: 640 }))).toEqual({ minWidth: 320, maxWidth: 640 });
+  it('读取 minWidth/maxWidth 区间', () => {
+    expect(readColumnWidthRange(field({ minWidth: 320, maxWidth: 640 }))).toEqual({ minWidth: 320, maxWidth: 640 });
   });
 
   it('只声明一侧时用共享层默认边界补齐', () => {
     expect(readColumnWidthRange(field({ minWidth: 200 }))).toEqual({ minWidth: 200, maxWidth: 420 });
-    expect(readColumnWidthRange(field({ columnMaxWidth: 160 }))).toEqual({ minWidth: 120, maxWidth: 160 });
+    expect(readColumnWidthRange(field({ maxWidth: 160 }))).toEqual({ minWidth: 120, maxWidth: 160 });
   });
 
   it('未声明（或非正数）时返回 null', () => {
     expect(readColumnWidthRange(field())).toBeNull();
-    expect(readColumnWidthRange(field({ minWidth: 0, columnMaxWidth: -1 }))).toBeNull();
+    expect(readColumnWidthRange(field({ minWidth: 0, maxWidth: -1 }))).toBeNull();
   });
 });
 
 describe('planColumnWidth', () => {
   it('区间列切到自动宽度并带上限省略', () => {
-    const plan = planColumnWidth(field({ minWidth: 320, columnMaxWidth: 640 }), 200);
+    const plan = planColumnWidth(field({ minWidth: 320, maxWidth: 640 }), 200);
     expect(plan).toEqual({ ranged: true, width: undefined, minWidth: 320, maxWidth: 640, ellipsis: true });
   });
 
@@ -33,7 +33,7 @@ describe('planColumnWidth', () => {
   });
 
   it('区间相等等价固定宽度', () => {
-    expect(planColumnWidth(field({ minWidth: 160, columnMaxWidth: 160 }), 200)).toEqual({
+    expect(planColumnWidth(field({ minWidth: 160, maxWidth: 160 }), 200)).toEqual({
       ranged: true,
       width: undefined,
       minWidth: 160,
@@ -44,8 +44,8 @@ describe('planColumnWidth', () => {
 });
 
 describe('columnCellSx / columnCellStyle（真实字段值）', () => {
-  const real = (name: string, minWidth?: number, columnMaxWidth?: number) =>
-    field({ name, minWidth, columnMaxWidth });
+  const real = (name: string, minWidth?: number, maxWidth?: number) =>
+    field({ name, minWidth, maxWidth });
 
   it('Remark 320-640：不输出固定 width，表头与表体拿到同一组上下界', () => {
     const plan = planColumnWidth(real('Remark', 320, 640));
@@ -83,7 +83,7 @@ describe('columnCellSx / columnCellStyle（真实字段值）', () => {
 
 describe('shouldShowFullText', () => {
   it('只有区间列且内容较长时才悬浮全文', () => {
-    const plan = planColumnWidth(field({ minWidth: 120, columnMaxWidth: 160 }));
+    const plan = planColumnWidth(field({ minWidth: 120, maxWidth: 160 }));
     expect(shouldShowFullText(plan, '短文本')).toBe(false);
     expect(shouldShowFullText(plan, '一'.repeat(31))).toBe(true);
     expect(shouldShowFullText(planColumnWidth(field(), 160), '一'.repeat(80))).toBe(false);
