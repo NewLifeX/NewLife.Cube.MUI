@@ -10,6 +10,7 @@
  */
 import type { DataField } from '@newlifex/cube';
 import { readAnyCase } from '@/utils/mapProvider';
+import { resolveWidthRange } from '@newlifex/cube';
 
 /** 列宽策略 */
 export interface ColumnWidthPlan {
@@ -36,24 +37,11 @@ const TEXT_MIN_WIDTH = 120;
 /** 文本列默认最大宽度（与共享层同口径）：只声明最小宽度时用于兜住上限 */
 const TEXT_MAX_WIDTH = 420;
 
-/**
- * 读取字段声明的列宽区间
- *
- * 显式元数据优先（`minWidth` / `columnMaxWidth`）；只声明其一时补上共享层的默认边界，
- * 与 Vue 皮肤 `resolveColumnRange` 同口径，避免两套皮肤列宽行为不一致。
- *
- * @param field 字段元数据
- * @returns 最小值与最大值（至少声明其一才返回）
- */
 export function readColumnWidthRange(field: DataField | null | undefined): { minWidth?: number; maxWidth?: number } | null {
   if (!field) return null;
-  const source = field as unknown as Record<string, unknown>;
-  const minWidth = positive(readAnyCase(source, 'minWidth'));
-  const maxWidth = positive(readAnyCase(source, 'columnMaxWidth'));
-  if (minWidth === undefined && maxWidth === undefined) return null;
-  if (minWidth !== undefined && maxWidth !== undefined) return { minWidth, maxWidth };
-  if (minWidth !== undefined) return { minWidth, maxWidth: Math.max(minWidth, TEXT_MAX_WIDTH) };
-  return { minWidth: Math.min(maxWidth as number, TEXT_MIN_WIDTH), maxWidth };
+  // 区间归一走共享包：单端补齐默认上下限、写反自动交换、两端等价固定宽度
+  const range = resolveWidthRange(field);
+  return range ? { minWidth: range.min, maxWidth: range.max } : null;
 }
 
 /**
