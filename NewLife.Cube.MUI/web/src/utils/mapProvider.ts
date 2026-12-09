@@ -8,6 +8,7 @@
  * 这里统一按大小写不敏感读取，避免上游一次改名就让整列退化。
  */
 import type { DataField } from '@newlifex/cube';
+import { mergeMapOptions as mergeMapOptionsShared, normalizeMapOptions, toMapKey } from '@newlifex/cube';
 
 /** 关联表信息（后端 `DataField.MapProvider` 的 JSON 形态） */
 export interface MapProviderMeta {
@@ -181,60 +182,35 @@ export interface MapOption {
 }
 
 /**
- * 关联键提交值归一
+ * 关联键提交值归一。
+ *
+ * 复用共享包的 `toMapKey`，各皮肤提交的关联键形态一致。
  *
  * @param value 原始值
  * @returns 纯数字转 number，其余保留字符串；空值返回 undefined
  */
 export function toMapKeyValue(value: unknown): string | number | undefined {
-  if (value === undefined || value === null) return undefined;
-  if (typeof value === 'number') return Number.isFinite(value) ? value : undefined;
-  const text = String(value).trim();
-  if (!text) return undefined;
-  // 只把纯数字转 number，避免 "0001" 之类编码被误转
-  if (/^\d+$/.test(text)) {
-    const num = Number(text);
-    return Number.isSafeInteger(num) ? num : text;
-  }
-  return text;
+  return toMapKey(value);
 }
 
 /**
- * 把后端列表行映射为下拉选项
+ * 把后端列表行映射为下拉选项。
  *
- * 显示字段缺失时依次回退 `displayName`/`name`，最后才显示关联键本身。
+ * 实现已上收到 `@newlifex/cube`：键取 `provider.key`（取不到回落 Id），
+ * 显示字段依次回退 `display`/`displayName`/`name`，都缺失时用键本身占位。
  *
  * @param rows 后端返回的行（兼容 `{ data: [...] }` 信封）
  * @param provider 关联表信息
  * @returns 有效的候选项列表
  */
 export function toMapOptions(rows: unknown, provider: MapProviderMeta | null | undefined): MapOption[] {
-  const envelope = rows as { data?: unknown } | null | undefined;
-  const list = Array.isArray(rows) ? rows : Array.isArray(envelope?.data) ? envelope.data : [];
-  const keyName = provider?.key || 'Id';
-  const displayName = provider?.display;
-  const options: MapOption[] = [];
-  for (const item of list) {
-    if (!isRecord(item)) continue;
-    const value = toMapKeyValue(readAnyCase(item, keyName, 'id'));
-    if (value === undefined) continue;
-    const candidates = [
-      displayName ? readAnyCase(item, displayName) : undefined,
-      readAnyCase(item, 'displayName'),
-      readAnyCase(item, 'name'),
-    ];
-    const label = candidates
-      .map((text) => (text === undefined || text === null ? '' : String(text).trim()))
-      .find((text) => !!text);
-    options.push({ value, label: label || String(value) });
-  }
-  return options;
+  return normalizeMapOptions(provider, rows);
 }
 
 /**
- * 合并远程候选并保留当前已选值
+ * 合并远程候选并保留当前已选值。
  *
- * 当前关联键可能不在前 20 条建议中，此时沿用已有选项，避免回显退化成空白。
+ * 实现已上收到 `@newlifex/cube`，各皮肤同一口径。
  *
  * @param next 本次远程结果
  * @param previous 上一次的选项
@@ -242,8 +218,5 @@ export function toMapOptions(rows: unknown, provider: MapProviderMeta | null | u
  * @returns 合并后的选项
  */
 export function mergeMapOptions(next: MapOption[], previous: MapOption[], selected?: string | number): MapOption[] {
-  if (selected === undefined) return next;
-  if (next.some((item) => String(item.value) === String(selected))) return next;
-  const current = previous.find((item) => String(item.value) === String(selected));
-  return current ? [current, ...next] : next;
+  return mergeMapOptionsShared(next, previous, selected);
 }
