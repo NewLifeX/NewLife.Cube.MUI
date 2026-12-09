@@ -6,7 +6,18 @@
  * - 有数据时才算「有图表」，点击后才真正加载并渲染；
  * - 含 `series.type=map` 时注册离线中国地图（`ensureChinaMap`），不引用在线地图服务。
  */
-import { hasMapSeries } from '@/utils/chinaMap';
+import { isMapSeries } from '@newlifex/cube';
+
+/**
+ * 图表列表中的某一项是否含地图系列
+ *
+ * @param option 单个图表 option
+ * @returns 任一 `series.type=map` 时返回 true
+ */
+export function hasMapSeries(option: unknown): boolean {
+  const chart = option as { series?: unknown } | null | undefined;
+  return Array.isArray(chart?.series) && (chart!.series as Array<unknown>).some((one) => isMapSeries(one));
+}
 
 /**
  * 判断 `/charts` 返回值是否含可展示图表
