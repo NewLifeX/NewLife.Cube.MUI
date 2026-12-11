@@ -239,6 +239,7 @@ const zhTW: Dictionary = {
   // 我的租户
   我的租户: '我的租戶',
   '查看你加入的全部租户，并在可切换的租户之间切换。': '檢視你加入的全部租戶，並在可切換的租戶之間切換。',
+  '正在登录：{{name}}': '正在登入：{{name}}',
   当前租户: '目前租戶',
   返回管理后台: '返回管理後台',
   加载租户失败: '載入租戶失敗',
@@ -970,6 +971,7 @@ const enUS: Dictionary = {
   // 我的租户
   我的租户: 'My tenants',
   '查看你加入的全部租户，并在可切换的租户之间切换。': 'View all tenants you have joined and switch between the ones you can use.',
+  '正在登录：{{name}}': 'Signing in to: {{name}}',
   当前租户: 'Current tenant',
   返回管理后台: 'Back to admin console',
   加载租户失败: 'Failed to load tenants',

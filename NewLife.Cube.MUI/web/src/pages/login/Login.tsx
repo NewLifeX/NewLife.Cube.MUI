@@ -84,6 +84,9 @@ export default function Login() {
   const mfaRef = useRef<MfaLoginLogic | null>(null);
   const [activation, setActivation] = useState<Partial<LoginResult> | null>(null);
 
+  // 多租户：后端已用 EnableTenant && LoginShowTenant 合成该开关，解析到租户时提示
+  const tenantTip =
+    config?.loginShowTenant && config?.tenantName ? t('正在登录：{{name}}', { name: config.tenantName }) : '';
   const loginCfg = config?.login;
   const registerCfg = config?.register;
   const showPassword = loginCfg?.password !== false;
@@ -386,6 +389,12 @@ export default function Login() {
               </Typography>
             </Box>
 
+          {tenantTip ? (
+            <Alert severity="info" sx={{ mb: 2 }}>
+              {tenantTip}
+            </Alert>
+          ) : null}
+          
           {error ? (
             <Alert severity="error" sx={{ mb: 2 }}>
               {error}
