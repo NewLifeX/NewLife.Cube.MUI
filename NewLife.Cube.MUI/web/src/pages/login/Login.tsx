@@ -85,8 +85,11 @@ export default function Login() {
   const [activation, setActivation] = useState<Partial<LoginResult> | null>(null);
 
   // 多租户：后端已用 EnableTenant && LoginShowTenant 合成该开关，解析到租户时提示
-  const tenantTip =
-    config?.loginShowTenant && config?.tenantName ? t('正在登录：{{name}}', { name: config.tenantName }) : '';
+  // 共享包 LoginConfig 类型尚未含租户字段，按后端契约断言
+  const tenantCfg = config as (typeof config & { loginShowTenant?: boolean; tenantName?: string | null }) | null;
+  const tenantTip = tenantCfg?.loginShowTenant && tenantCfg.tenantName
+    ? t('正在登录：{{name}}', { name: tenantCfg.tenantName })
+    : '';
   const loginCfg = config?.login;
   const registerCfg = config?.register;
   const showPassword = loginCfg?.password !== false;
