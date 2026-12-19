@@ -22,6 +22,7 @@ describe('trimTrailingSlash', () => {
 describe('route', () => {
   it('去掉编辑/新增/详情动作段', () => {
     expect(entityBasePath('/Admin/User/Edit')).toBe('/Admin/User');
+    expect(entityBasePath('/Admin/User/Edit/12')).toBe('/Admin/User');
     expect(entityBasePath('/Admin/User/Detail/12')).toBe('/Admin/User');
     expect(entityBasePath('/Admin/User/')).toBe('/Admin/User');
     expect(entityBasePath('/')).toBe('/');
