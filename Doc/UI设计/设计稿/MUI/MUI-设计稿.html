@@ -1435,6 +1435,124 @@ body[data-width="390"] .status-card.is-wide { grid-column: auto; }
 body[data-width="390"] .status-body { padding: 10px 12px 24px; }
 body[data-width="390"] .skeleton-layout { grid-template-columns: minmax(0, 1fr); }
 body[data-width="390"] .skeleton-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+/* =====================================================================
+   27. 用户导航 UserNav（2026-12-20 新增）
+   - 本人账户：资料 / 账号安全 / 我的租户（多租户开启才出现，租户页自身不闪隐）
+   - 系统管理员：资料详情 / 关联账号 / 令牌 / OAuth 日志 / 操作日志 / 通知记录
+   - 桌面单行 44px 触控高度，横向溢出滚动 + 两端渐隐；移动端保持单行滚动
+   ===================================================================== */
+.unav-frame {
+  border: 1px solid var(--divider);
+  border-radius: var(--radius);
+  background: var(--bg-paper);
+  margin-bottom: var(--sp-4);
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+}
+.unav-context {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  min-width: 0;
+  padding: 10px 12px 6px;
+}
+.unav-scope {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 24px;
+  padding: 0 8px;
+  border-radius: var(--radius-pill);
+  background: var(--mui-primary-soft);
+  color: var(--mui-primary);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.unav-target {
+  min-width: 0;
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+.unav {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  min-width: 0;
+  padding: 0 8px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  border-bottom: 1px solid var(--divider-light);
+}
+.unav::-webkit-scrollbar { display: none; }
+.unav-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  min-height: 44px;
+  padding: 0 12px;
+  border-bottom: 2px solid transparent;
+  border-radius: 4px 4px 0 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.2;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.unav-item .ic { width: 17px; height: 17px; flex: none; }
+.unav-item:hover { background: var(--bg-hover); color: var(--text-primary); }
+.unav-item:focus-visible { outline: 2px solid var(--mui-primary); outline-offset: -2px; }
+.unav-item.is-active {
+  color: var(--mui-primary);
+  background: var(--mui-primary-soft);
+  border-bottom-color: var(--mui-primary);
+  font-weight: 600;
+}
+.unav-item[aria-disabled="true"] { color: var(--text-disabled); pointer-events: none; }
+.unav--fade::before,
+.unav--fade::after {
+  content: "";
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  width: 20px;
+  flex: none;
+  align-self: stretch;
+  pointer-events: none;
+}
+.unav--fade::before { left: 0; margin-right: -20px; background: linear-gradient(90deg, var(--bg-paper), transparent); }
+.unav--fade::after { right: 0; margin-left: -20px; background: linear-gradient(270deg, var(--bg-paper), transparent); }
+.unav-skeleton { display: flex; gap: 8px; padding: 10px 12px 12px; min-width: 0; overflow: hidden; }
+.unav-skeleton span { height: 36px; border-radius: var(--radius); background: var(--bg-hover); }
+.unav-skeleton span:nth-child(1) { width: 72px; }
+.unav-skeleton span:nth-child(2) { width: 88px; }
+.unav-skeleton span:nth-child(3) { width: 80px; }
+.unav-spec-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-3); }
+.unav-spec-grid > * { min-width: 0; }
+.unav-spec-grid .note, .unav-spec-grid .alert-body { overflow-wrap: anywhere; }
+.unav-spec-grid .span-all { grid-column: 1 / -1; }
+.unav-arrow-note { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0 0; color: var(--text-secondary); font-size: 11px; overflow-wrap: anywhere; }
+.unav-arrow-note .mono { overflow-wrap: anywhere; word-break: break-word; }
+@media (max-width: 900px) {
+  .unav-spec-grid { grid-template-columns: minmax(0, 1fr); }
+  .unav-spec-grid .span-all { grid-column: auto; }
+}
+body[data-width="390"] .unav-context { padding: 8px 10px 4px; }
+body[data-width="390"] .unav { padding: 0 4px; }
+body[data-width="390"] .unav-item { padding: 0 10px; }
+body[data-width="390"] .unav-target { max-width: 190px; }
+body[data-width="390"] .unav-spec-grid { grid-template-columns: minmax(0, 1fr); }
 </style>
 </head>
 <body data-width="1440" data-theme="light">
@@ -1511,7 +1629,7 @@ body[data-width="390"] .skeleton-kpis { grid-template-columns: repeat(2, minmax(
 </svg>
 
 <header class="demo-toolbar" aria-label="设计稿工具条（不属于产品界面）">
-  <div class="demo-brand"><span class="dot"></span>MUI 设计稿 <span class="demo-ver">v1.0 · 2026-12-04</span></div>
+  <div class="demo-brand"><span class="dot"></span>MUI 设计稿 <span class="demo-ver">v1.1 · 2026-12-20</span></div>
   <span class="demo-sep" aria-hidden="true"></span>
   <div class="demo-group" role="group" aria-label="屏幕切换">
     <span class="demo-label">屏幕</span>
@@ -1522,6 +1640,7 @@ body[data-width="390"] .skeleton-kpis { grid-template-columns: repeat(2, minmax(
     <button type="button" class="demo-btn" data-screen="screen-workbench">工作台</button>
     <button type="button" class="demo-btn" data-screen="screen-notify">通知</button>
     <button type="button" class="demo-btn" data-screen="screen-account">账号</button>
+    <button type="button" class="demo-btn" data-screen="screen-usernav">用户导航</button>
     <button type="button" class="demo-btn" data-screen="screen-admin">系统</button>
     <button type="button" class="demo-btn" data-screen="screen-status">状态</button>
   </div>
@@ -1538,7 +1657,7 @@ body[data-width="390"] .skeleton-kpis { grid-template-columns: repeat(2, minmax(
     <button type="button" class="demo-btn" data-width="2560">2560</button>
     <button type="button" class="demo-btn" data-width="390">390</button>
   </div>
-  <span class="demo-feature">覆盖 <b>A-01 ~ J-05</b> · 缺口优先：D-05 / F / H-02 / H-03 / H-05 / H-07</span>
+  <span class="demo-feature">覆盖 <b>A-01 ~ J-05</b> · v1.1 新增 UserNav 两种上下文与边界状态</span>
 </header>
 
 <div id="screens">
@@ -4324,6 +4443,199 @@ body[data-width="390"] .skeleton-kpis { grid-template-columns: repeat(2, minmax(
         <div class="snackbar"><svg class="ic"><use href="#i-success"></use></svg>网络已恢复，正在重连通知流…</div>
         <p class="note">所有错误提示使用后端本地化 message；前端只补动作建议。</p>
       </div>
+    </div>
+  </div>
+</section>
+
+<!-- =====================================================================
+     屏幕 10/10 · 用户导航（UserNav，2026-12-20 新增）
+     实现：web/src/utils/userNav.ts（纯逻辑）+ web/src/components/UserNav.tsx
+     入口：多标签栏与 Outlet 之间的独立横条，页头之上；不放进抽屉，不占用用户菜单
+     上下文：A 本人账户（/profile、/profile/security、/profile/tenants）
+             B 系统管理员（/Admin/User/Detail|Edit、UserConnect、UserToken、OAuthLog、Log、NotificationRecord）
+     ===================================================================== -->
+<section class="screen" id="screen-usernav">
+  <div class="spec-bar">
+    <div class="spec-left">
+      <span class="spec-no">G-04 · B-11 · J-02 · J-04</span>
+      <h2 class="spec-title">用户导航（UserNav）</h2>
+      <p class="spec-purpose">同一套横向导航承接两种上下文：本人在资料 / 安全 / 我的租户之间切换；系统管理员查看某个用户时，在资料详情、关联账号、令牌、OAuth 日志、操作日志与通知记录之间切换。仅系统管理员可进入他人上下文，目标 ID 只接受正整数。</p>
+    </div>
+    <div class="spec-tools">
+      <span class="spec-tag">P1：G-04 B-11</span>
+      <span class="spec-tag">两种上下文互斥</span>
+      <span class="spec-tag is-demo">演示态：管理员查看用户 #102 · 关联账号</span>
+    </div>
+  </div>
+
+  <div class="app-shell">
+    <aside class="drawer" aria-label="主导航">
+      <div class="drawer-head">
+        <span class="drawer-logo" aria-hidden="true"><svg viewBox="0 0 32 32" width="24" height="24"><path d="M16 5.5 26 11v10l-10 5.5L6 21V11l10-5.5z" fill="none" stroke="currentColor" stroke-width="1.8"></path><path d="M16 11v10M10.5 14l11 4.5M21.5 14l-11 4.5" stroke="currentColor" stroke-width="1.2" opacity=".6"></path></svg></span>
+        <div><div class="drawer-title">新生命用户中心</div><div class="drawer-sub">MUI 皮肤 · 系统管理员</div></div>
+      </div>
+      <hr class="hr">
+      <nav class="nav-list">
+        <a class="nav-item" href="#screen-workbench"><svg class="ic ic-sm"><use href="#i-dashboard"></use></svg><span class="nav-text">工作台</span></a>
+        <button type="button" class="nav-item" aria-expanded="true"><svg class="ic ic-sm"><use href="#i-settings"></use></svg><span class="nav-text">系统管理</span><svg class="ic ic-sm nav-caret"><use href="#i-chevron-down"></use></svg></button>
+        <a class="nav-item" href="#screen-shell" style="padding-left:26px;"><svg class="ic ic-sm"><use href="#i-person"></use></svg><span class="nav-text">用户管理</span></a>
+        <a class="nav-item" href="#screen-notify"><svg class="ic ic-sm"><use href="#i-bell"></use></svg><span class="nav-text">通知中心</span><span class="nav-badge">5</span></a>
+        <a class="nav-item" href="#screen-admin"><svg class="ic ic-sm"><use href="#i-folder"></use></svg><span class="nav-text">魔方管理</span></a>
+      </nav>
+      <div class="drawer-foot">UserNav 只属于用户与账户面<br>不从菜单树「系统管理」下钻</div>
+    </aside>
+
+    <div class="app-main">
+      <header class="appbar" aria-label="顶部应用栏">
+        <button type="button" class="icon-btn" aria-label="展开或折叠侧边栏"><svg class="ic"><use href="#i-menu"></use></svg></button>
+        <nav class="breadcrumb" aria-label="面包屑"><a href="#screen-workbench">首页</a><span class="sep">›</span><span>系统管理</span><span class="sep">›</span><span>用户</span><span class="sep">›</span><span class="current">关联账号</span></nav>
+        <button type="button" class="icon-btn" aria-label="搜索菜单（Ctrl+K）"><svg class="ic"><use href="#i-search"></use></svg></button>
+        <button type="button" class="btn btn-text btn-sm hide-mobile" aria-label="界面语言：简体中文"><svg class="ic ic-sm"><use href="#i-translate"></use></svg>简体中文</button>
+        <button type="button" class="icon-btn hide-mobile" aria-label="切换深色主题"><svg class="ic"><use href="#i-dark"></use></svg></button>
+        <button type="button" class="icon-btn badge-wrap" aria-label="通知，未读 5 条"><svg class="ic"><use href="#i-bell"></use></svg><span class="badge">5</span></button>
+        <button type="button" class="avatar avatar--sm" aria-label="用户菜单：管理员"><svg viewBox="0 0 40 40" role="img" aria-label="管理员头像"><rect width="40" height="40" fill="#e3f2fd"></rect><circle cx="20" cy="16" r="7" fill="#1976d2"></circle><path d="M6 40c1.8-8.4 7.6-12 14-12s12.2 3.6 14 12" fill="#64b5f6"></path></svg></button>
+      </header>
+
+      <div class="tabs-bar" role="tablist" aria-label="已打开页面">
+        <div class="tab" role="tab" aria-selected="false"><span>用户管理</span><button type="button" class="tab-close" aria-label="关闭用户管理标签"><svg class="ic" style="width:14px;height:14px;"><use href="#i-close"></use></svg></button></div>
+        <div class="tab" role="tab" aria-selected="false"><span>用户 #102</span><button type="button" class="tab-close" aria-label="关闭用户 #102 标签"><svg class="ic" style="width:14px;height:14px;"><use href="#i-close"></use></svg></button></div>
+        <div class="tab is-active" role="tab" aria-selected="true"><span>关联账号</span><button type="button" class="tab-close" aria-label="关闭关联账号标签"><svg class="ic" style="width:14px;height:14px;"><use href="#i-close"></use></svg></button></div>
+        <div class="tab-actions"><button type="button" class="icon-btn icon-btn-sm" aria-label="标签操作"><svg class="ic ic-sm"><use href="#i-tune"></use></svg></button></div>
+      </div>
+
+      <div class="page page--narrow">
+        <div class="page-head">
+          <div class="page-head-main">
+            <h1 class="page-title">关联账号</h1>
+            <p class="page-desc">数据来自 <span class="mono">GET /api/Admin/UserConnect?userId=102</span> · 目标用户由导航上下文固定为 #102</p>
+          </div>
+          <div class="page-actions">
+            <button type="button" class="btn btn-outlined btn-sm"><svg class="ic ic-sm"><use href="#i-person"></use></svg>用户详情</button>
+          </div>
+        </div>
+
+        <!-- [G-04 / B-11] UserNav：入口位于多标签栏下方、页头之上；桌面单行，横向溢出自动滚动 -->
+        <div class="unav-frame" role="region" aria-label="用户导航示例">
+          <div class="unav-context">
+            <span class="unav-scope"><svg class="ic" style="width:13px;height:13px;"><use href="#i-security"></use></svg>系统管理员视图</span>
+            <span class="unav-target" title="欧阳·克里斯托弗·苏·冯·德·贝克（研发中心 / 平台架构）">欧阳·克里斯托弗·苏·冯·德·贝克</span>
+            <span class="tiny muted">用户 ID 102</span>
+            <span class="chip chip--sm">只读查看</span>
+          </div>
+          <nav class="unav unav--fade" aria-label="用户导航">
+            <a class="unav-item" href="#screen-usernav" data-route="/Admin/User/Detail?Id=102" title="/Admin/User/Detail?Id=102"><svg class="ic"><use href="#i-person"></use></svg>资料详情</a>
+            <a class="unav-item is-active" href="#screen-usernav" data-route="/Admin/UserConnect?userId=102" aria-current="page" title="/Admin/UserConnect?userId=102"><svg class="ic"><use href="#i-link"></use></svg>关联账号</a>
+            <a class="unav-item" href="#screen-usernav" data-route="/Admin/UserToken?userId=102" title="/Admin/UserToken?userId=102"><svg class="ic"><use href="#i-key"></use></svg>令牌</a>
+            <a class="unav-item" href="#screen-usernav" data-route="/Admin/OAuthLog?userId=102" title="/Admin/OAuthLog?userId=102"><svg class="ic"><use href="#i-computer"></use></svg>OAuth 日志</a>
+            <a class="unav-item" href="#screen-usernav" data-route="/Admin/Log?userId=102" title="/Admin/Log?userId=102"><svg class="ic"><use href="#i-file"></use></svg>操作日志</a>
+            <a class="unav-item" href="#screen-usernav" data-route="/Admin/NotificationRecord?userId=102&amp;channel=InApp" title="/Admin/NotificationRecord?userId=102&amp;channel=InApp"><svg class="ic"><use href="#i-bell"></use></svg>通知记录</a>
+          </nav>
+        </div>
+
+        <div class="card mb-3">
+          <div class="card-head">
+            <div><h3 class="card-title">用户 #102 的关联账号</h3><p class="card-sub">列表固定携带当前目标 <span class="mono">userId=102</span>；切换导航项后仍保留语言等必要查询参数</p></div>
+            <span class="chip chip--sm">3 条</span>
+          </div>
+          <div class="card-body" style="padding-top:0;">
+            <div class="table-wrap">
+              <table class="mui-table">
+                <thead><tr><th>提供方</th><th>外部账号</th><th>绑定时间</th><th>状态</th><th></th></tr></thead>
+                <tbody>
+                  <tr><td>微信</td><td class="mono">openid_****9F2A</td><td>2026-03-18 10:22</td><td><span class="chip chip--success chip--sm">启用</span></td><td><button type="button" class="btn btn-text btn-sm">详情</button></td></tr>
+                  <tr><td>GitHub</td><td class="mono">ouyang-dev</td><td>2025-11-02 16:40</td><td><span class="chip chip--success chip--sm">启用</span></td><td><button type="button" class="btn btn-text btn-sm">详情</button></td></tr>
+                  <tr><td>企业 SSO</td><td class="mono">ouyang@newlifex.com</td><td>2025-08-19 09:05</td><td><span class="chip chip--sm">已停用</span></td><td><button type="button" class="btn btn-text btn-sm">详情</button></td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p class="note mt-2">表格只展示列表允许的字段；管理员身份与目标用户逐一核对，页面不额外拉取用户详情接口。</p>
+          </div>
+        </div>
+
+        <h2 class="section-title">两种上下文与边界状态 <span class="muted">同一组件 · 由路由与登录用户决定</span></h2>
+        <div class="unav-spec-grid">
+          <div class="card">
+            <div class="card-head"><div><h3 class="card-title">A · 本人账户上下文</h3><p class="card-sub">/profile、/profile/security、/profile/tenants</p></div><span class="chip chip--sm">G-01 ~ G-03</span></div>
+            <div class="card-body" style="padding-top:0;">
+              <div class="unav-context" style="padding:6px 0 4px;"><span class="unav-scope">我的账户</span><span class="tiny muted">已登录：管理员</span></div>
+              <nav class="unav" aria-label="本人账户导航示例" style="border:1px solid var(--divider-light);border-radius:var(--radius);padding:0 4px;">
+                <a class="unav-item is-active" href="#screen-usernav" aria-current="page"><svg class="ic"><use href="#i-person"></use></svg>资料</a>
+                <a class="unav-item" href="#screen-usernav"><svg class="ic"><use href="#i-security"></use></svg>账号安全</a>
+                <a class="unav-item" href="#screen-usernav"><svg class="ic"><use href="#i-business"></use></svg>我的租户</a>
+              </nav>
+              <p class="note mt-2">「我的租户」仅在 <span class="mono">enableTenant === true</span> 时出现；已经位于租户页时该项固定保留，避免开关读取瞬间闪隐。</p>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><div><h3 class="card-title">B · 管理员查看用户</h3><p class="card-sub">资料详情 / Edit 也点亮「资料详情」</p></div><span class="chip chip--sm">B-11</span></div>
+            <div class="card-body" style="padding-top:0;">
+              <div class="unav-context" style="padding:6px 0 4px;"><span class="unav-scope"><svg class="ic" style="width:13px;height:13px;"><use href="#i-security"></use></svg>系统管理员视图</span><span class="unav-target">用户 #102</span><span class="chip chip--sm">只读查看</span></div>
+              <nav class="unav" aria-label="管理员用户导航示例" style="border:1px solid var(--divider-light);border-radius:var(--radius);padding:0 4px;">
+                <a class="unav-item is-active" href="#screen-usernav" aria-current="page"><svg class="ic"><use href="#i-person"></use></svg>资料详情</a>
+                <a class="unav-item" href="#screen-usernav"><svg class="ic"><use href="#i-link"></use></svg>关联账号</a>
+                <a class="unav-item" href="#screen-usernav"><svg class="ic"><use href="#i-key"></use></svg>令牌</a>
+                <a class="unav-item" href="#screen-usernav"><svg class="ic"><use href="#i-computer"></use></svg>OAuth 日志</a>
+                <a class="unav-item" href="#screen-usernav"><svg class="ic"><use href="#i-file"></use></svg>操作日志</a>
+                <a class="unav-item" href="#screen-usernav"><svg class="ic"><use href="#i-bell"></use></svg>通知记录</a>
+              </nav>
+              <p class="note mt-2">仅在 <span class="mono">isSystemAdmin === true</span> 且目标为正整数 ID 时渲染；路径优先于 <span class="mono">userId</span>，再到 <span class="mono">Id</span>/<span class="mono">id</span>。</p>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><div><h3 class="card-title">无目标 / 无权限</h3><p class="card-sub">整块不渲染，不留下空导航</p></div><span class="chip chip--sm">隐私</span></div>
+            <div class="card-body">
+              <div class="alert alert--info mb-2"><svg class="ic ic-sm"><use href="#i-info"></use></svg><div class="alert-body">非系统管理员访问 <span class="mono">?userId=102</span> 时不生成任何指向他人的链接；本人仍只看到自己的账户导航。</div></div>
+              <div class="alert alert--warning mb-2"><svg class="ic ic-sm"><use href="#i-warning"></use></svg><div class="alert-body">在 <span class="mono">/Admin/UserConnect</span> 等页面没有有效目标 ID（0、负数、非数字）时，UserNav 不渲染，页面照常加载列表。</div></div>
+              <div class="note">目标不存在（404）或无查看权限（403）：页面显示独立错误态与「返回用户列表」，不伪造姓名、不显示敏感字段、不写入 localStorage。</div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><div><h3 class="card-title">加载态与长用户名</h3><p class="card-sub">稳定高度、单行省略、完整值走 title</p></div><span class="chip chip--sm">J-02</span></div>
+            <div class="card-body">
+              <div class="unav-skeleton" aria-hidden="true"><span></span><span></span><span></span></div>
+              <div class="unav-frame" style="margin:8px 0;">
+                <div class="unav-context" style="padding-bottom:2px;"><span class="unav-scope">系统管理员视图</span><span class="unav-target" title="这是一位拥有非常非常长显示名的用户，用来验证省略号与完整标题">这是一位拥有非常非常长显示名的用户，用来验证省略号与完整标题</span></div>
+                <nav class="unav" aria-label="长用户名导航示例"><a class="unav-item is-active" href="#screen-usernav" aria-current="page"><svg class="ic"><use href="#i-person"></use></svg>资料详情</a><a class="unav-item" href="#screen-usernav"><svg class="ic"><use href="#i-link"></use></svg>关联账号</a><a class="unav-item" href="#screen-usernav"><svg class="ic"><use href="#i-key"></use></svg>令牌</a><a class="unav-item" href="#screen-usernav"><svg class="ic"><use href="#i-computer"></use></svg>OAuth 日志</a><a class="unav-item" href="#screen-usernav"><svg class="ic"><use href="#i-file"></use></svg>操作日志</a><a class="unav-item" href="#screen-usernav"><svg class="ic"><use href="#i-bell"></use></svg>通知记录</a></nav>
+              </div>
+              <p class="note">加载中保留 44px 导航高度与骨架条，不因取不到姓名抖动；姓名取不到时统一回退为「用户 #ID」。超过 24 个字符省略，title 与 aria-label 提供完整值。</p>
+            </div>
+          </div>
+
+          <div class="card span-all">
+            <div class="card-head"><div><h3 class="card-title">尺寸、溢出与主题令牌映射</h3><p class="card-sub">验收时以此表逐项核对</p></div><span class="chip chip--sm">J-04</span></div>
+            <div class="card-body" style="padding-top:0;">
+              <div class="table-wrap">
+                <table class="mui-table">
+                  <thead><tr><th>项目</th><th>规格</th><th>主题令牌 / MUI 映射</th></tr></thead>
+                  <tbody>
+                    <tr><td>入口与间距</td><td>多标签栏下方 8px、页头/主内容上方 12px；与内容容器同宽对齐</td><td><span class="mono">--bg-paper</span> → background.paper；<span class="mono">--divider</span> → divider</td></tr>
+                    <tr><td>横条与项目</td><td>横条高 48px（含 1px 底线）；项目高 44px，左右内边距 12px，图标 17px，文字 13px；项间距 2px</td><td><span class="mono">--mui-primary</span> → primary.main；<span class="mono">--mui-primary-soft</span> → action.selected</td></tr>
+                    <tr><td>激活态</td><td>主色浅底 + 2px 主色底线 + 600 字重；图标与文字同主色；同时写 <span class="mono">aria-current="page"</span></td><td><span class="mono">--mui-primary-soft</span>、<span class="mono">--mui-primary-contrast</span></td></tr>
+                    <tr><td>悬停 / 聚焦</td><td>悬停 <span class="mono">--bg-hover</span> 且文字转主文；键盘聚焦 2px 主色 outline，offset -2px，不被容器裁掉</td><td><span class="mono">--bg-hover</span>、<span class="mono">--text-primary</span>、focus-visible</td></tr>
+                    <tr><td>横向溢出</td><td><span class="mono">overflow-x:auto</span> + 隐藏滚动条 + 两端 20px 渐隐；不换行、不撑破页面；可触摸惯性滚动</td><td>渐隐用 <span class="mono">--bg-paper</span> 到 transparent</td></tr>
+                    <tr><td>移动端</td><td>390px 仍为单行滚动；项目内边距收至 10px，目标姓名最多 190px 省略；页面不出现横向滚动条</td><td>沿用同一组令牌，不另写颜色</td></tr>
+                    <tr><td>目标提示</td><td>上下文行放导航上方；「系统管理员视图」胶囊 + 用户姓名（可省略）+ ID + 只读标记；本人上下文只显示「我的账户」</td><td><span class="mono">--mui-primary-soft</span> / <span class="mono">--text-secondary</span></td></tr>
+                    <tr><td>键盘与 ARIA</td><td>外层 <span class="mono">nav aria-label</span>；Tab 顺序为当前项及相邻项；Enter 激活；焦点环 2px；不可用时用 aria-disabled，不隐藏键盘可达性</td><td>MUI Tabs <span class="mono">variant="scrollable"</span> + 自定义 Link</td></tr>
+                    <tr><td>失败与隐私</td><td>不请求不存在目标；不把 userId 写入 localStorage；非系统管理员强制忽略深链；错误页给重试与返回</td><td><span class="mono">--mui-error</span>、<span class="mono">--mui-error-soft</span></td></tr>
+                    <tr><td>文案</td><td>全部进本皮肤词表：用户导航 / 资料详情 / 关联账号 / 令牌 / OAuth 日志 / 操作日志 / 通知记录 / 系统管理员视图 / 用户 #{{id}}</td><td>zh-CN / zh-TW / en-US 三语词表</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <div class="unav-arrow-note"><svg class="ic ic-sm"><use href="#i-arrow-right"></use></svg>路由映射：资料详情 <span class="mono">/Admin/User/Detail?Id={id}</span>（Edit 也激活）；其余五项统一带 <span class="mono">userId={id}</span>；通知记录追加 <span class="mono">channel=InApp</span>。</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="row mt-3" style="justify-content:space-between;">
+          <p class="note">保留：Material 横条的信息密度与 44px 触控高度；改进：增加上下文提示与两端渐隐；新增：两种上下文、长用户名与隐私边界。</p>
+          <span class="chip chip--success chip--sm">离线检查：无外部依赖</span>
+        </div>
+      </div>
+
+      <footer class="app-footer">© 2002-2026 <a href="https://newlifex.com" target="_blank" rel="noopener noreferrer">NewLife.NET</a> · UserNav 验收见 MUI-设计说明 §4.2</footer>
     </div>
   </div>
 </section>

@@ -1,11 +1,12 @@
 # MUI 皮肤设计说明
 
-> 版本：v1.0 | 日期：2026-12-04
+> 版本：v1.1 | 日期：2026-12-20
 > 设计稿：[MUI-设计稿.html](MUI-设计稿.html)
 > 基线：《魔方皮肤 HTML 设计稿基线》（NewLife.Cube 仓库 `Doc/UI设计/设计稿/README.md`）、[皮肤功能清单](https://github.com/NewLifeX/NewLife.Cube/blob/master/Doc/UI设计/皮肤功能清单.md)
 > 现状依据：[功能清单](../../../功能清单.md)、[架构设计](../../../架构设计.md)
 
 
+> **版本更新（2026-12-20）**：新增第 10 屏「用户导航（UserNav）」，定义本人账户与系统管理员查看用户两种上下文、目标 ID 与隐私规则、溢出渐隐、移动端、加载 / 无目标 / 无权限 / 长用户名状态、键盘与 ARIA、主题令牌映射。详见 §4.2。
 > **版本更新（2026-12-04）**：仓库已升级 @mui/material 与 @mui/icons-material **6.4 → 9.6.0**、react/react-dom **19.3.1**、vite **8.4.1**、@vitejs/plugin-react **6.3.1**、TypeScript **6.0.3**、echarts **6.1.0**、vitest **5.1.2**。设计稿为手写 Material 视觉层（无组件 CSS CDN），令牌与组件形态保持不变。
 > - 迁移要点：Grid v1 → size 属性、system props 并入 sx、TransitionProps → slotProps.transition、图标统一 Outlined 命名。
 > - 验证：	sc -b + ite build 通过，74 个单测通过，登录/注册页运行时冒烟通过。
@@ -118,7 +119,7 @@ MUI 的样式是 Emotion 运行时 CSS，没有官方“组件 CSS 文件”可�
 | `--text-primary` | `rgba(255,255,255,.87)` | — |
 | `--divider` | `rgba(255,255,255,.12)` | — |
 
-## 4. 九屏说明
+## 4. 十屏说明
 
 | # | 屏幕 | 锚点 | 覆盖 | 关键内容 |
 | --- | --- | --- | --- | --- |
@@ -131,6 +132,7 @@ MUI 的样式是 Emotion 运行时 CSS，没有官方“组件 CSS 文件”可�
 | 7 | 个人中心与安全 | `#screen-account` | G-01 ~ G-03、J-02、J-04 | 资料卡、登录统计、第三方绑定、改密、换绑、MFA/备用码、注销；解绑/关闭 MFA/注销三 Dialog |
 | 8 | 系统管理 | `#screen-admin` | H-01 ~ H-07、J-02 | 角色权限树、用户角色分配、设置中心（5+4）、文件管理、特殊功能磁贴、无 `/meta` 降级、恢复默认/文件删除 Dialog |
 | 9 | 状态页 | `#screen-status` | B-08、J-02、J-03、H-07、C-01 | 403/404/401/429/500/离线/503/空态、加载骨架、状态矩阵 |
+| 10 | 用户导航 | `#screen-usernav` | G-04、B-11、J-02、J-04 | 本人账户三项与管理员六项两种上下文、目标姓名省略、横向溢出渐隐、加载/无目标/无权限状态、键盘与 ARIA、令牌映射 |
 
 ### 4.1 每屏演示态
 
@@ -144,13 +146,76 @@ MUI 的样式是 Emotion 运行时 CSS，没有官方“组件 CSS 文件”可�
 - 系统：运营主管权限修改 4 项高亮、文件已选、无 meta 降级。
 - 状态：8 种状态 + 骨架，所有卡片都有下一步动作。
 
+### 4.2 用户导航（UserNav，v1.1 新增）
+
+**目标**：把「本人账户切换」与「系统管理员查看某个用户」统一成一条可预测的横向导航；它只负责导航与上下文提示，不新增业务接口，也不改变用户列表 / 详情 / 关联数据页的既有能力。
+
+**两种上下文（互斥，不混用）**
+
+| 上下文 | 出现位置 | 导航项 | 激活规则 |
+| --- | --- | --- | --- |
+| A. 本人账户 | `/profile`、`/profile/security`、`/profile/tenants` | 资料 `/profile`、账号安全 `/profile/security`、我的租户 `/profile/tenants` | 按路径激活；`/profile/security` 只激活账号安全 |
+| B. 系统管理员查看用户 | `/Admin/User/Detail`、`/Admin/User/Edit`、`/Admin/UserConnect`、`/Admin/UserToken`、`/Admin/OAuthLog`、`/Admin/Log`、`/Admin/NotificationRecord` 且 `isSystemAdmin === true` 且能解析出正整数目标 | 资料详情 `/Admin/User/Detail?Id={id}`、关联账号 `/Admin/UserConnect?userId={id}`、令牌 `/Admin/UserToken?userId={id}`、OAuth 日志 `/Admin/OAuthLog?userId={id}`、操作日志 `/Admin/Log?userId={id}`、通知记录 `/Admin/NotificationRecord?userId={id}&channel=InApp` | 按路径激活；Edit 也激活「资料详情」；目标 ID 变化时整条导航同步换目标 |
+
+- 「我的租户」只在 `enableTenant === true` 时出现；已经位于 `/profile/tenants` 时该项必须固定保留，避免开关读取瞬间闪隐。
+- 管理员上下文的目标 ID 优先级：路由参数（`/Detail/{id}`、`/Edit/{id}` 等）→ 查询 `userId` → 仅在 Detail / Edit 下回退 `Id` / `id`。只接受正整数；无目标、0、负数、小数、科学计数法或非数字均视为无目标，UserNav 整块不渲染。
+- 非系统管理员永远看不到管理员上下文，`?userId=` 被忽略，不生成指向他人的链接；不因目标 ID 额外调用用户详情接口，显示名字拿不到时用「用户 #{{id}}」，不显示敏感字段，不把目标写入 localStorage。目标 404/403 由页面给出错误态与返回用户列表的出口。
+
+**入口、布局与间距**
+
+- 入口：主内容区顶部，紧接多标签栏之后、页头 / 主内容之前；放在 Outlet 外层的布局中统一渲染。不同时在侧栏、用户头像菜单或页面内重复出现第二套。
+- 桌面：单行横条 48px（含 1px 底线），导航项高 44px（满足 ≥36px 触摸目标，理想 40–44），左右内边距 12px、列间距 2px、图标 17px、文字 13px。横条上方 8px 与多标签栏分隔，下方 12px 与页头 / 卡片分隔；宽度与主内容容器对齐。
+- 上下文提示行（仅管理员上下文需要）：位于横条上方 10px / 下 6px 内边距内，含「系统管理员视图」胶囊、目标姓名（单行省略，最长 260px，title 与 aria-label 给全名）、`用户 ID {id}` 与「只读查看」标记；本人账户上下文只显示「我的账户」。
+- 横向溢出：横条为 `overflow-x: auto` 单行、不换行，隐藏滚动条，两端各 20px 的 `--bg-paper → transparent` 渐隐提示还有内容；支持触摸惯性滚动。导航自身和页面均不得产生页面级横向滚动条。
+- 移动端（≤390）：仍为单行滚动，项内边距收至 10px，目标姓名最大 190px 后省略，上下文行可换行，字号不缩小到 12px 以下；绝不让导航撑宽页面。
+
+**状态与可访问性**
+
+| 状态 | 行为 |
+| --- | --- |
+| 默认 / 悬停 | 次文颜色；悬停 `--bg-hover` 且文字转主文；鼠标离开恢复 |
+| 激活 | 主色浅底 + 2px 主色底线 + 600 字重，图标与文字同为主色，并写 `aria-current="page"` |
+| 键盘聚焦 | `:focus-visible` 2px 主色 outline，`outline-offset: -2px`，不被滚动容器裁掉；Tab 可达当前项与相邻项，Enter 激活原生链接 |
+| 加载 | 保留 44px 导航高度与 3 个骨架条，避免名字加载前后跳动；目标姓名迟到时仍显示「用户 #id」占位 |
+| 无目标 | 整块不渲染（不留下空导航或空白边框），页面照常加载其列表 |
+| 无权限 | 非系统管理员不渲染管理员导航；页面级 403 显示说明和返回入口 |
+| 目标不存在 | 页面显示 404 状态与「返回用户列表」；导航不伪造姓名，不显示敏感字段 |
+| 长用户名 | 单行省略，title + aria-label 完整值；极长无空格字符串也不撑破容器 |
+
+ARIA 约定：外层 `<nav aria-label="用户导航">`，当前项 `aria-current="page"`；上下文提示行可加 `role="region"` 与 `aria-label`；装饰图标 `aria-hidden="true"`；禁用项用 `aria-disabled` 并保持键盘可见。文字全部进本皮肤词表（zh-CN / zh-TW / en-US）：用户导航、资料详情、关联账号、令牌、OAuth 日志、操作日志、通知记录、系统管理员视图、我的账户、用户 #{{id}} 等。
+
+**主题令牌映射（只用本皮肤令牌，不写新色值）**
+
+| 用途 | 设计令牌 | MUI 映射 |
+| --- | --- | --- |
+| 横条底 / 分隔线 | `--bg-paper` / `--divider`、`--divider-light` | `background.paper` / `divider` |
+| 主色、浅底、对比文字 | `--mui-primary` / `--mui-primary-soft` / `--mui-primary-contrast` | `primary.main` / `action.selected` / `primary.contrastText` |
+| 悬停与正文 | `--bg-hover` / `--text-primary` / `--text-secondary` | `action.hover` / `text.primary` / `text.secondary` |
+| 错误与警告 | `--mui-error`、`--mui-error-soft`、`--mui-warning`、`--mui-warning-soft` | `error.*` / `warning.*` |
+| 焦点环 | `--mui-primary` 2px outline | `outline` focus-visible |
+
+**保留 / 改进 / 新增**
+
+- **保留**：Material 的克制单行信息密度、主色浅底 + 底线激活语义、44px 触摸高度、读取路径的激活判断与 Edit → 资料详情的兼容。
+- **改进**：把原本散落在页头按钮 / 用户菜单的入口收敛成一条稳定导航；管理员上下文加入目标提示与只读标记；长用户名从硬撑改为省略 + 完整 title；激活与悬停对比度统一到主题令牌；支持暗色与 RTL（逻辑属性）。
+- **新增**：两种上下文互斥规则、正整数 ID 解析与优先级、`enableTenant` 开关与租户页防闪隐、URL 必要参数（`lang`）保留、横向滚动渐隐、390px 移动端、加载 / 无目标 / 无权限 / 404 状态、`:focus-visible` 与 ARIA 规格、完整词表键。
+
+**验收点**
+
+1. 本人从资料 → 安全 → 我的租户（开启多租户）逐项切换，激活态正确、链接用客户端路由不整页刷新；关闭多租户时租户项不出现（已在租户页则不闪隐）。
+2. 系统管理员从用户列表进入带 `userId` 的关联账号页，依次切到令牌、OAuth 日志、操作日志、通知记录与资料详情；目标 ID 始终保持，刷新后仍可用，Edit 激活资料详情。
+3. 非系统管理员 / 无 `isSystemAdmin` 字段 / 无目标 / 目标非法（0、负数、非数字）时绝不渲染指向他人的链接。
+4. 390px 宽度下导航可横向滚动、页面不横向溢出；Tab 可走遍各项，Enter 生效，`aria-current` 与焦点环可见。
+5. 普通工作台、列表、无关后台页不显示 UserNav；界面上没有第二套用户导航。
+
 ## 5. 落地映射
 
 > 路径均相对仓库根目录。设计稿中的类名是 CSS 参考，落地时用 MUI `sx`、`styled` 或组件 props，不要复制整段 CSS。
 
 | 设计区块 | 现有实现文件 | 落地动作 |
 | --- | --- | --- |
-| AppBar / Drawer / 面包屑 / 标签 | `NewLife.Cube.MUI/web/src/layouts/Layout.tsx` | 保留现有结构；补通知铃铛（F-01）与租户/用户菜单的空态；标签操作菜单已具备 |
+| AppBar / Drawer / 面包屑 / 标签 | `NewLife.Cube.MUI/web/src/layouts/Layout.tsx` | 保留现有结构；补通知铃铛（F-01）与租户/用户菜单的空态；标签操作菜单已具备；在 Outlet 前接 `<UserNav />` |
+| 用户导航 UserNav | **新增** `utils/userNav.ts`（纯逻辑）与 `components/UserNav.tsx`（横向条）；资料页 / 安全页 / 租户页与管理员用户相关页共用 | 目标 ID 解析、上下文选择、激活项、链接与隐私规则放纯函数并单测；组件只负责滚动、焦点与令牌；管理员资料详情页为新增路由 `/Admin/User/Detail` |
 | 菜单搜索 | `components/MenuSearch.tsx`、`utils/menuSearch.ts` | 已实现拼音/首字母；设计稿只补 Ctrl+K 提示与无结果文案 |
 | 列表 / 表单 / 详情 / 图表 | `pages/dynamic/DynamicPage.tsx` | 按 C/D 屏拆出工具栏、批量条、删除 Dialog、三态；删除全部必须携带当前查询参数 |
 | 字段控件 | `components/FieldInput.tsx` | **D-05**：新增 `AttachmentField`，上传 `api.page.uploadFile(type, file, { id })`，返回 `{ attId, filePath }`；预览 `/Cube/Image/{attId}` / `/Cube/File/{attId}`；字段只回填 `filePath` |
