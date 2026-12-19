@@ -56,6 +56,7 @@ import { findMenuTitle, flattenMenus, getMenuPath } from '@/utils/menuSearch';
 import MenuSearch from '@/components/MenuSearch';
 import AppearanceMenu from '@/components/AppearanceMenu';
 import NotificationBell from '@/components/NotificationBell';
+import UserNav from '@/components/UserNav';
 import AiAssistant from '@/components/ai/AiAssistant';
 import useNotifyStream from '@/hooks/useNotifyStream';
 import { useNotifyStore } from '@/stores/notifications';
@@ -68,8 +69,30 @@ const DRAWER_WIDTH = 248;
 const COLLAPSED_WIDTH = 64;
 const MOBILE_DRAWER_WIDTH = 280;
 
+/** 用户相关管理员页面的内置标题（菜单树中通常没有这些路径） */
+function localizedUserContextTitle(pathname: string): string {
+  const path = trimTrailingSlash(pathname).toLowerCase();
+  if (/^\/admin\/user\/(detail|edit)(\/\d+)?$/.test(path)) return t('资料详情');
+  switch (path) {
+    case '/admin/userconnect':
+      return t('关联账号');
+    case '/admin/usertoken':
+      return t('令牌');
+    case '/admin/oauthlog':
+      return t('OAuth 日志');
+    case '/admin/log':
+      return t('操作日志');
+    case '/admin/notificationrecord':
+      return t('通知记录');
+    default:
+      return '';
+  }
+}
+
 /** 内置路由标题（不在菜单树中的页面） */
 function localizedPageTitle(path: string): string {
+  const userContextTitle = localizedUserContextTitle(path);
+  if (userContextTitle) return userContextTitle;
   switch (trimTrailingSlash(path)) {
     case '/profile':
       return t('个人资料');
@@ -422,6 +445,8 @@ export default function Layout() {
     if (path === '/profile/security') return [t('首页'), t('个人资料'), t('安全设置')];
     if (path === '/profile/tenants') return [t('首页'), t('个人资料'), t('我的租户')];
     if (path === '/notify') return [t('首页'), t('消息通知')];
+    const userContextTitle = localizedUserContextTitle(path);
+    if (userContextTitle) return [t('首页'), t('系统管理'), userContextTitle];
     // 仅内置管理页走固定名称；/Admin/User 等实体页也以 /admin/ 开头，必须继续按菜单树解析
     const builtinAdminLabel: Record<string, string> = {
       '/admin/roles': t('角色权限'),
@@ -836,6 +861,7 @@ export default function Layout() {
         </Box>
 
         <Box component="main" sx={{ p: 2, flexGrow: 1, minWidth: 0, width: '100%', maxWidth: 2240, mx: 'auto' }}>
+          <UserNav />
           <Outlet />
         </Box>
 
