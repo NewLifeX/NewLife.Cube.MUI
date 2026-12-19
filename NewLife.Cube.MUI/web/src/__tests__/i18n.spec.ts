@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { formatMessage, isRtlLanguage, normalizeLanguage, resolveSelectableLanguages, translate } from '@/i18n';
+import {
+  formatMessage,
+  getCurrentLanguage,
+  isRtlLanguage,
+  normalizeLanguage,
+  resolveSelectableLanguages,
+  translate,
+} from '@/i18n';
 
 describe('i18n', () => {
   it('归一化语言代码', () => {
@@ -48,5 +55,12 @@ describe('用户搜索错误文案', () => {
     expect(translate('zh-CN', key)).toBe('用户搜索失败，请重试');
     expect(translate('zh-TW', key)).toBe('使用者搜尋失敗，請重試');
     expect(translate('en-US', key)).toBe('Failed to search users. Try again.');
+  });
+});
+
+describe('无浏览器环境的默认语言', () => {
+  it('Node 单元测试不读取 Node 自带的 navigator.language，按产品默认 zh-CN 运行', () => {
+    // CI Linux 的 Node 24 navigator.language 为 en-US；这里固定产品默认语言，避免用例依赖宿主语言
+    expect(getCurrentLanguage()).toBe('zh-CN');
   });
 });

@@ -84,7 +84,9 @@ function readQueryLanguage(): string | null {
 }
 
 function readBrowserLanguage(): string | null {
-  if (typeof navigator === 'undefined') return null;
+  // Node 24 也提供 navigator.language（CI/Linux 多为 en-US），它不代表浏览器偏好；
+  // 非浏览器环境回退站点默认语言 / zh-CN，避免单元测试结果随宿主语言变化。
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') return null;
   const list = navigator.languages?.length ? navigator.languages : [navigator.language];
   return list.find(Boolean) ?? null;
 }
