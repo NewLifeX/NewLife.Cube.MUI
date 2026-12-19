@@ -111,6 +111,20 @@ dotnet run --project UserCenter/UserCenter.csproj
 
 Default login: `admin/admin`; the first user becomes administrator.
 
+## Screenshots
+
+Screenshots are stored under `Doc/screenshots/`; English uses `en-US` and Simplified Chinese uses `zh-CN`.
+
+| Workbench | User list |
+| --- | --- |
+| ![Workbench](Doc/screenshots/en-US/workbench.png) | ![User list](Doc/screenshots/en-US/list.png) |
+
+| Profile and own-account UserNav | User detail and administrator UserNav |
+| --- | --- |
+| ![Profile](Doc/screenshots/en-US/user-center.png) | ![User detail](Doc/screenshots/en-US/user-detail.png) |
+
+The **UserNav** bar sits between the tab strip and the page content. In your own account it switches between Profile, Account security and My tenants (the tenant entry appears when multi-tenancy is enabled). A system administrator viewing a user gets Profile details, Linked accounts, Tokens, OAuth log, Activity log and Notification records; every link keeps the same target user ID. More shots (login, form, AI assistant, dark theme and mobile) are available in `Doc/screenshots/en-US/`.
+
 ## Skin matrix
 
 ### Generation 2 (MVC): ACE and Layui are the common choices

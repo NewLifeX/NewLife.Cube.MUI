@@ -111,6 +111,20 @@ dotnet run --project UserCenter/UserCenter.csproj
 
 默认账号 `admin/admin`；首个用户成为管理员。
 
+## 界面截图
+
+截图保存在 `Doc/screenshots/`，简体中文使用 `zh-CN`，英文使用 `en-US`。
+
+| 工作台 | 用户列表 |
+| --- | --- |
+| ![工作台](Doc/screenshots/zh-CN/workbench.png) | ![用户列表](Doc/screenshots/zh-CN/list.png) |
+
+| 个人资料与本人账户 UserNav | 用户详情与管理员 UserNav |
+| --- | --- |
+| ![个人资料](Doc/screenshots/zh-CN/user-center.png) | ![用户详情](Doc/screenshots/zh-CN/user-detail.png) |
+
+**UserNav（用户导航）** 位于多标签栏与页面内容之间。本人账户下在「资料 / 账号安全 / 我的租户」之间切换，多租户开启时才显示租户入口；系统管理员查看某个用户时，提供「资料详情 / 关联账号 / 令牌 / OAuth 日志 / 操作日志 / 通知记录」六项，并始终保持同一个目标用户编号。登录、表单、AI 助手、深色主题与移动端等更多截图见 `Doc/screenshots/zh-CN/`。
+
 ## 皮肤矩阵
 
 ### 二代（MVC）：常用 ACE 和 Layui

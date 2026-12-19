@@ -8,7 +8,7 @@
  *   4. cd E2ETest && pnpm install && pnpm exec playwright install chromium
  *   5. node screenshots/capture.mjs
  *
- * 产物：Doc/screenshots/{zh-CN,en-US}/*.png（桌面 1728×900，移动端 390×844）
+ * 产物：Doc/screenshots/{zh-CN,en-US}/{login,workbench,list,form,user-center,user-detail,ai-assistant,dark,mobile}.png（桌面 1728×900，移动端 390×844）
  * 演示数据通过 /api/Admin/User 写入（用户名 demo_ 前缀，截图后按返回主键清理）。
  */
 import { chromium } from '@playwright/test';
@@ -221,10 +221,15 @@ async function restoreAi(page, state) {
   await page.request.put('/api/Admin/Cube', { data: { ...state.model, aiSwitch: false } }).catch(() => {});
 }
 
-/** 关键字过滤出演示用户，避免示例库中的其它测试账号进入截图 */
+/**
+ * 关键字过滤出演示用户，避免示例库中的其它测试账号进入截图。
+ *
+ * 当前 /Admin/User 的 meta.search 不再下发「关键字」字段，改由后端仍支持的 q 查询参数过滤；
+ * 通过 URL 进入时 DynamicPage 会把 q 作为固定筛选条件保留。
+ */
 async function searchDemo(page) {
-  await page.getByLabel(/关键字|Keyword/).first().fill('demo');
-  await page.getByRole('button', { name: /^(搜索|Search)$/ }).click();
+  await page.goto('/Admin/User?q=demo');
+  await page.locator('.MuiTable-root').waitFor({ timeout: 30000 });
   await page
     .waitForFunction(() => document.querySelectorAll('.MuiTableBody-root tr').length >= 6, null, { timeout: 15000 })
     .catch(() => {});
@@ -297,6 +302,16 @@ async function captureLanguage(browser, lang) {
   await page.getByText(new RegExp(isZh ? '基础信息' : 'Basic information')).first().waitFor({ timeout: 20000 });
   await settle(page, 900);
   shots.push(await shot(page, dir, 'user-center'));
+
+  // 用户详情：系统管理员查看指定用户，展示 UserNav 的管理员上下文
+  const infoRes = await page.request.get('/Auth/Info');
+  const infoJson = await infoRes.json().catch(() => null);
+  const adminId = infoJson?.data?.id ?? 1;
+  await page.goto(`/Admin/User/Detail?Id=${adminId}`);
+  await page.getByTestId('user-detail').waitFor({ timeout: 20000 });
+  await page.getByTestId('user-nav').waitFor({ timeout: 10000 });
+  await settle(page, 900);
+  shots.push(await shot(page, dir, 'user-detail'));
 
   await mockAi(page, lang);
   await page.goto('/Admin/User');
