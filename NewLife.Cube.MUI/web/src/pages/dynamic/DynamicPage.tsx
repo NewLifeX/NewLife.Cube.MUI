@@ -115,7 +115,7 @@ import { attachmentUrl, isImagePath } from '@/utils/upload';
 import { getFieldRenderer } from '@/utils/fieldRenderers';
 import { resolveMenuIcon } from '@/utils/icon';
 import { renderMarkdown } from '@/utils/markdown';
-import { setAiListQuery } from '@/utils/route';
+import { entityBasePath, setAiListQuery } from '@/utils/route';
 import { notify } from '@/stores/notice';
 import { t } from '@/i18n';
 
@@ -185,7 +185,8 @@ function AuditDetailCell({ text, plan }: { text: string; plan: ReturnType<typeof
 }
 export default function DynamicPage() {
   const location = useLocation();
-  const type = location.pathname.replace(/\/+$/, '') || '/';
+  // /Edit、/Detail/:id 等动作后缀仍归到实体路径，元数据与列表接口按基础路径读取
+  const type = entityBasePath(location.pathname);
   const store = usePageStore(type);
   const confirm = useConfirm();
   const userInfo = useUserStore((state) => state.userInfo);
@@ -1873,4 +1874,3 @@ export default function DynamicPage() {
     </Box>
   );
 }
-

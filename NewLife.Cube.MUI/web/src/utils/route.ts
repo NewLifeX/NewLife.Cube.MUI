@@ -45,7 +45,7 @@ function toPascalCase(text: string): string {
  */
 export function entityBasePath(pathname: string): string {
   let path = (pathname || '/').split('?')[0].split('#')[0].replace(/\/+$/, '');
-  path = path.replace(/\/+detail\/\d+$/i, '');
+  path = path.replace(/\/+(detail|edit)\/\d+$/i, '');
   path = path.replace(/\/+(edit|add|new|detail)$/i, '');
   return path || '/';
 }

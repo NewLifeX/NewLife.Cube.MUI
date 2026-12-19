@@ -9,6 +9,7 @@ import DynamicPage from './pages/dynamic/DynamicPage';
 import Profile from './pages/account/Profile';
 import Security from './pages/account/Security';
 import ProfileTenants from './pages/account/ProfileTenants';
+import UserDetail from './pages/account/UserDetail';
 import ErrorPage from './pages/error/ErrorPage';
 import NotifyCenter from './pages/notify/NotifyCenter';
 import RolePermission from './pages/admin/RolePermission';
@@ -32,6 +33,8 @@ export default function App() {
         <Route path="profile" element={<Profile />} />
         <Route path="profile/security" element={<Security />} />
         <Route path="profile/tenants" element={<ProfileTenants />} />
+        <Route path="Admin/User/Detail" element={<UserDetail />} />
+        <Route path="Admin/User/Detail/:id" element={<UserDetail />} />
         <Route path="admin/roles" element={<RolePermission />} />
         <Route path="admin/users/roles" element={<UserRole />} />
         <Route path="admin/files" element={<FileManager />} />
