@@ -28,11 +28,13 @@ async function listUsers(page: Page, keyword: string): Promise<Record<string, un
   return (body.data as Record<string, unknown>[]).filter((row) => String(row['name']).startsWith(keyword));
 }
 
+/**
+ * 批量用例只需准备“符合条件的两条数据”。
+ * 新版 /meta 不再下发旧关键字搜索控件，这里用后端仍支持的 q 固定筛选进入列表。
+ */
 async function searchByKeyword(page: Page, keyword: string): Promise<void> {
-  await page.goto(LIST_PATH);
+  await page.goto(`${LIST_PATH}?q=${encodeURIComponent(keyword)}`);
   await expect(page.getByRole('columnheader', { name: '名称' })).toBeVisible({ timeout: 30_000 });
-  await page.getByLabel('关键字').fill(keyword);
-  await page.getByRole('button', { name: '搜索', exact: true }).click();
 }
 
 /** 勾选当前页全部行 */
@@ -110,9 +112,9 @@ test.describe('批量操作', () => {
       await expect(page.getByText('请先设置查询条件，避免误删全部数据')).toBeVisible();
       await expect(page.getByRole('dialog')).toHaveCount(0);
 
-      // 带条件：二次确认
-      await page.getByLabel('关键字').fill(prefix);
-      await page.getByRole('button', { name: '搜索', exact: true }).click();
+      // 带条件：使用仍受支持的 q 固定筛选，二次确认后按条件删除
+      await page.goto(`${LIST_PATH}?q=${encodeURIComponent(prefix)}`);
+      await expect(page.getByRole('columnheader', { name: '名称' })).toBeVisible({ timeout: 30_000 });
       await expect(page.locator('tbody tr.MuiTableRow-root')).toHaveCount(2);
 
       await page.getByRole('button', { name: '高级' }).click();

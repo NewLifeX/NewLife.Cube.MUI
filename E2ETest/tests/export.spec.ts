@@ -57,8 +57,8 @@ test.describe('导出多格式', () => {
     await page.goto(LIST_PATH);
     await expect(page.getByRole('columnheader', { name: '名称' })).toBeVisible({ timeout: 30_000 });
 
-    await page.getByLabel('关键字').fill('admin');
-    await page.getByRole('button', { name: '搜索', exact: true }).click();
+    await page.goto(`${LIST_PATH}?q=admin`);
+    await expect(page.getByRole('columnheader', { name: '名称' })).toBeVisible({ timeout: 30_000 });
     await expect(page.locator('tbody tr.MuiTableRow-root').first()).toContainText('管理员');
 
     await exportFormat(page, '导出 CSV', '.csv');

@@ -3,7 +3,7 @@ import { login } from './helpers';
 
 /**
  * 搜索区控件（C-02 / 清单 §6.3）：布尔、枚举单选、数据源单选/多选、
- * 关键字、日期区间、地区级联、数值区间与 LOV。
+ * 布尔、枚举、数据源、日期区间、地区级联、数值区间与 LOV。
  *
  * 薄宿主没有“数值区间”“单数据源”“LOV”字段，后三者通过拦截 /meta 追加字段验证，
  * 选项与查询仍走真实后端（LOV 选项来自 /Cube/Lookup）。
@@ -43,19 +43,16 @@ async function pickOption(page: Page, label: string, option: string): Promise<vo
 }
 
 test.describe('搜索区控件', () => {
-  test('布尔单选（在线）与关键字模糊搜索把条件传给列表接口', async ({ page }) => {
+  test('布尔单选（在线）把条件传给列表接口', async ({ page }) => {
     await login(page);
     const urls = trackListRequests(page);
     await openUserList(page);
 
     await pickOption(page, '在线', '是');
-    await page.getByLabel('关键字').fill('admin');
     await page.getByRole('button', { name: '搜索', exact: true }).click();
 
-    await expect.poll(() => urls.find((url) => url.includes('Online=true') && url.includes('q=admin'))).toBeTruthy();
-    const rows = page.locator('tbody tr.MuiTableRow-root');
-    await expect(rows).toHaveCount(1);
-    await expect(rows.first()).toContainText('管理员');
+    await expect.poll(() => urls.find((url) => url.includes('Online=true'))).toBeTruthy();
+    await expect(page.locator('.MuiTable-root')).toBeVisible();
 
     // 重置后条件清空
     const before = urls.length;
@@ -63,20 +60,18 @@ test.describe('搜索区控件', () => {
     await expect.poll(() => urls.length).toBeGreaterThan(before);
     const reset = urls[urls.length - 1];
     expect(reset).not.toContain('Online=');
-    expect(reset).not.toContain('q=admin');
   });
 
-  test('枚举单选（性别）走字典值查询，结果为空的组合展示空状态', async ({ page }) => {
+  test('枚举单选（性别）走字典值查询', async ({ page }) => {
     await login(page);
     const urls = trackListRequests(page);
     await openUserList(page);
 
-    await pickOption(page, '性别', '男');
-    await page.getByLabel('关键字').fill(`no-such-${Date.now()}`);
+    await pickOption(page, '性别', '女');
     await page.getByRole('button', { name: '搜索', exact: true }).click();
 
-    await expect.poll(() => urls.find((url) => url.includes('Sex=1'))).toBeTruthy();
-    await expect(page.getByText('没有匹配的数据')).toBeVisible();
+    await expect.poll(() => urls.find((url) => url.includes('Sex=2'))).toBeTruthy();
+    await expect(page.locator('.MuiTable-root')).toBeVisible();
   });
 
   test('数据源多选（角色/部门）序列化到查询串', async ({ page }) => {

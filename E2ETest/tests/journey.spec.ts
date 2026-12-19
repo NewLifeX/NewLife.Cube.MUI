@@ -5,7 +5,7 @@
  * 个人中心/安全中心 → 退出。每一步都校验真实数值、请求或下载，不做空断言。
  * 用例内新增的数据在退出前用 API 删除，不触碰演示库既有数据。
  */
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { login } from './helpers';
 
 test.setTimeout(120_000);
@@ -16,22 +16,6 @@ const ROW = 'tbody tr.MuiTableRow-root';
 function firstNumber(text: string | null | undefined): number {
   const match = /-?[\d,]+/.exec(text || '');
   return match ? Number(match[0].replace(/,/g, '')) : NaN;
-}
-
-/** 在搜索区按关键字查询，返回列表接口的响应数据 */
-async function search(page: Page, keyword: string): Promise<{ status: number; rows: number }> {
-  const responsePromise = page.waitForResponse(
-    (r) =>
-      r.request().method() === 'GET' &&
-      r.url().includes('/api/Admin/User?') &&
-      r.url().includes(`q=${encodeURIComponent(keyword)}`),
-    { timeout: 20000 },
-  );
-  await page.getByLabel('关键字').fill(keyword);
-  await page.getByRole('button', { name: '搜索', exact: true }).click();
-  const response = await responsePromise;
-  const body = await response.json();
-  return { status: response.status(), rows: Array.isArray(body.data) ? body.data.length : -1 };
 }
 
 test('登录 → 工作台 → 列表/搜索/新增/导出 → 通知 → 个人/安全中心 → 退出', async ({ page }) => {
@@ -80,7 +64,8 @@ test('登录 → 工作台 → 列表/搜索/新增/导出 → 通知 → 个人
       page.getByRole('menuitem', { name: 'English' }).click(),
     ]);
     await expect(page.locator('html')).toHaveAttribute('lang', 'en-US');
-    await expect(page.locator('nav').first()).toContainText('System');
+    // 顶层区域菜单的名称来自后端演示库（仍为中文），这里用已翻译的叶子菜单验证侧栏语言切换
+    await expect(page.locator('nav').first()).toContainText('Dashboard');
     await expect(page.getByRole('columnheader', { name: 'Name', exact: true })).toBeVisible({ timeout: 30_000 });
 
     await page.getByRole('button', { name: 'Appearance' }).click();
@@ -112,14 +97,14 @@ test('登录 → 工作台 → 列表/搜索/新增/导出 → 通知 → 个人
     const totalHeading = await page.getByText(/共\s*[\d,]+\s*条/).first().innerText();
     expect(firstNumber(totalHeading)).toBe(totalCount);
 
-    // ── 5. 关键字搜索：请求带 q，结果数变为 0 ────────────────────────────
-    const before = await search(page, name);
-    expect(before.status).toBe(200);
-    expect(before.rows).toBe(0);
+    // ── 4b. q 固定筛选：按尚不存在的名称查询，结果为空 ────────────────────
+    await page.goto(`/Admin/User?q=${encodeURIComponent(name)}`);
+    await expect(page.getByRole('columnheader', { name: '名称' })).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText('没有匹配的数据')).toBeVisible();
     await expect(page.locator(ROW, { hasText: name })).toHaveCount(0);
+    await page.goto('/Admin/User');
 
-    // ── 6. 新增（只填名称/性别两个必填项）→ 列表可查 ─────────────────────
+    // ── 5. 新增（只填名称/性别两个必填项）─────────────────────────────────
     await page.getByRole('button', { name: '新增' }).first().click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
@@ -137,9 +122,13 @@ test('登录 → 工作台 → 列表/搜索/新增/导出 → 通知 → 个人
     await expect(page.getByText('新增成功')).toBeVisible();
     created = true;
 
-    const after = await search(page, name);
-    expect(after.status).toBe(200);
-    expect(after.rows).toBe(1);
+    // ── 6. q 固定筛选：新用户可查，结果收窄为 1 行 ───────────────────────
+    const after = await page.request.get(`/api/Admin/User?q=${encodeURIComponent(name)}`);
+    expect(after.status()).toBe(200);
+    const afterBody = await after.json();
+    expect(afterBody.data).toHaveLength(1);
+    await page.goto(`/Admin/User?q=${encodeURIComponent(name)}`);
+    await expect(page.getByRole('columnheader', { name: '名称' })).toBeVisible({ timeout: 30_000 });
     await expect(page.locator(ROW, { hasText: name })).toHaveCount(1, { timeout: 15000 });
 
     // ── 7. 导出 CSV：真实 download + 文件名 ─────────────────────────────
@@ -183,7 +172,7 @@ test('登录 → 工作台 → 列表/搜索/新增/导出 → 通知 → 个人
   }
 
   // ── 10. 退出登录 → 登录页；再访问 /Admin/User 被重定向登录 ───────────
-  await page.getByLabel('用户').click();
+  await page.getByLabel('用户', { exact: true }).click();
   await page.getByRole('menuitem', { name: '退出登录' }).click();
   await page.waitForURL(/\/login/, { timeout: 15000 });
   await expect(page.getByRole('button', { name: '登录', exact: true })).toBeVisible();

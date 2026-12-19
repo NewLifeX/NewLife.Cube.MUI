@@ -50,8 +50,8 @@ test.describe('列表 ItemType', () => {
     await page.goto(USER_PATH);
     await expect(page.getByRole('columnheader', { name: '名称' })).toBeVisible({ timeout: 30_000 });
 
-    await page.getByLabel('关键字').fill('admin');
-    await page.getByRole('button', { name: '搜索', exact: true }).click();
+    await page.goto(`${USER_PATH}?q=admin`);
+    await expect(page.getByRole('columnheader', { name: '名称' })).toBeVisible({ timeout: 30_000 });
     const row = page.locator('tbody tr.MuiTableRow-root').filter({ hasText: '管理员' }).first();
     await expect(row).toBeVisible();
 
@@ -78,11 +78,9 @@ test.describe('列表 ItemType', () => {
     const role = await createRoleWithSort(request, name, 1_234_567);
     try {
       await login(page);
-      await page.goto('/Admin/Role');
+      // Role 的新版搜索区没有名称/关键字项，用后端仍支持的 q 固定筛选进入列表
+      await page.goto(`/Admin/Role?q=${encodeURIComponent(name)}`);
       await expect(page.getByRole('columnheader', { name: '名称' })).toBeVisible({ timeout: 30_000 });
-
-      await page.getByLabel('关键字').fill(name);
-      await page.getByRole('button', { name: '搜索', exact: true }).click();
 
       const row = page.locator('tbody tr.MuiTableRow-root').filter({ hasText: name });
       await expect(row).toHaveCount(1);

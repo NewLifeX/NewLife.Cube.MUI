@@ -23,7 +23,8 @@ test.describe('多语言切换', () => {
     await switchLanguage(page, '简体中文', 'English');
     await expect(page.getByRole('button', { name: 'Appearance' })).toBeVisible({ timeout: 20_000 });
     await expect(page.locator('html')).toHaveAttribute('lang', 'en-US');
-    await expect(page.locator('nav').first()).toContainText('System');
+    // 顶层区域菜单名来自后端演示库（仍为中文），用已本地化的叶子菜单验证侧栏文案切换
+    await expect(page.locator('nav').first()).toContainText('Dashboard');
     await expect(page.getByRole('columnheader', { name: 'Name', exact: true })).toBeVisible();
     await expect(page.getByRole('columnheader', { name: 'Nickname', exact: true })).toBeVisible();
 

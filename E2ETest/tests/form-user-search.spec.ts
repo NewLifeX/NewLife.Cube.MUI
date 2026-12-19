@@ -175,6 +175,7 @@ async function mockApi(page: Page): Promise<ApiMock> {
     }
 
     if (method === 'GET' && path === '/api/Admin/User/meta') return route.fulfill({ json: { code: 0, data: pageMeta(mock.state) } });
+    if (method === 'GET' && /\/charts$/.test(path)) return route.fulfill({ json: { code: 0, data: [] } });
     if (method === 'GET' && path === '/api/Admin/User') {
       return route.fulfill({
         json: {
