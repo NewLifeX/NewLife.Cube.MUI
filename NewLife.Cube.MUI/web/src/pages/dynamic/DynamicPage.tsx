@@ -410,7 +410,8 @@ export default function DynamicPage() {
   // 图表入口按数据出现：探测 `{prefix}/charts`，无数据不显示图表按钮
   useEffect(() => {
     let cancelled = false;
-    void probeCharts(() => api.page.getChartData(type)).then((ready) => {
+    // 新版共享包 getChartData 返回 ApiResponse 信封，探测前先取 data 数组
+    void probeCharts(() => api.page.getChartData(type).then((res) => res?.data ?? [])).then((ready) => {
       if (!cancelled) setChartReady(ready);
     });
     return () => {
