@@ -54,7 +54,7 @@
 | 状态 | `zustand` `^5.0.0` | `stores/app.ts`、`user.ts`、`tabs.ts`、`notice.ts` |
 | 路由 | `react-router-dom` `^7.0.0` | `App.tsx` 的 Routes；`*` 走 `DynamicPage` |
 | 图表 | `echarts` `^5.6.0` | `DynamicPage` 的图表视图，切回表格需 `dispose` |
-| 共享包 | `@newlifex/cube` `0.2.0` | 精确版本 + lockfile；认证、字段、列表、工作台、标签、词表 |
+| 共享包 | `@newlifex/cube` `0.3.0-beta.20261219164719` | 精确版本 + lockfile；认证、字段、列表、工作台、标签、词表 |
 | 构建 | Vite `^6.4.3` + TypeScript `^5.7.0` | `pnpm build` 输出到 `../wwwroot` |
 
 ### 2.1 MUI 6.4 与上游 9.x
