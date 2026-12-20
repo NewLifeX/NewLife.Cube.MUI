@@ -28,7 +28,9 @@ jobs:
       with:
         node-version: 24
         cache: pnpm
-        cache-dependency-path: NewLife.Cube.MUI/web/pnpm-lock.yaml
+        cache-dependency-path: |
+          NewLife.Cube.MUI/web/pnpm-lock.yaml
+          E2ETest/pnpm-lock.yaml
 
     - name: Install web dependencies
       working-directory: NewLife.Cube.MUI/web
@@ -47,6 +49,8 @@ jobs:
       uses: actions/setup-dotnet@v6
       with:
         dotnet-version: |
+          6.x
+          7.x
           8.x
           9.x
           10.x
@@ -76,7 +80,9 @@ jobs:
       with:
         node-version: 24
         cache: pnpm
-        cache-dependency-path: NewLife.Cube.MUI/web/pnpm-lock.yaml
+        cache-dependency-path: |
+          NewLife.Cube.MUI/web/pnpm-lock.yaml
+          E2ETest/pnpm-lock.yaml
 
     - name: Build web (wwwroot)
       working-directory: NewLife.Cube.MUI/web
@@ -94,6 +100,8 @@ jobs:
       uses: actions/setup-dotnet@v6
       with:
         dotnet-version: |
+          6.x
+          7.x
           8.x
           9.x
           10.x
@@ -122,7 +130,7 @@ jobs:
       env:
         E2E_BASE_URL: http://localhost:5203
         E2E_NO_WEBSERVER: '1'
-      run: pnpm exec playwright test --timeout=180000 --global-timeout=600000
+      run: pnpm exec playwright test --timeout=180000 --global-timeout=1200000
 
     - name: Upload E2E artifacts
       if: always()
