@@ -7,6 +7,7 @@
 
 
 > **版本更新（2026-12-20）**：新增第 10 屏「用户导航（UserNav）」，定义本人账户与系统管理员查看用户两种上下文、目标 ID 与隐私规则、溢出渐隐、移动端、加载 / 无目标 / 无权限 / 长用户名状态、键盘与 ARIA、主题令牌映射。详见 §4.2。
+> **细节对齐（2026-12-21）**：按最新 Vue 皮肤补齐登录页租户提示/切换、自动续期凭据、403 租户提示、安全评分与改密密码强度、个人数据导出、页签右键菜单、列表 queryName/多选参数归一及快捷入口历史根路径。
 > **版本更新（2026-12-04）**：仓库已升级 @mui/material 与 @mui/icons-material **6.4 → 9.6.0**、react/react-dom **19.3.1**、vite **8.4.1**、@vitejs/plugin-react **6.3.1**、TypeScript **6.0.3**、echarts **6.1.0**、vitest **5.1.2**。设计稿为手写 Material 视觉层（无组件 CSS CDN），令牌与组件形态保持不变。
 > - 迁移要点：Grid v1 → size 属性、system props 并入 sx、TransitionProps → slotProps.transition、图标统一 Outlined 命名。
 > - 验证：	sc -b + ite build 通过，74 个单测通过，登录/注册页运行时冒烟通过。
