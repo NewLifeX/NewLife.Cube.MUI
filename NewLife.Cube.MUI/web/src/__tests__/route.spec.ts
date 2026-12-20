@@ -2,12 +2,29 @@ import { describe, expect, it } from 'vitest';
 import {
   encodeAiQuery,
   entityBasePath,
+  normalizeAppPath,
   resolveAiTarget,
   resolvePageKind,
   resolveRecordId,
   stringifyAiQuery,
   trimTrailingSlash,
 } from '@/utils/route';
+
+describe('normalizeAppPath', () => {
+  it('兼容历史根路径前缀并保证站内地址以 / 开头', () => {
+    expect(normalizeAppPath('/~/Admin/Log')).toBe('/Admin/Log');
+    expect(normalizeAppPath('~/Admin/Log?userId=2')).toBe('/Admin/Log?userId=2');
+    expect(normalizeAppPath('Admin/Log')).toBe('/Admin/Log');
+    expect(normalizeAppPath('  /Admin/User  ')).toBe('/Admin/User');
+    expect(normalizeAppPath('')).toBe('');
+  });
+
+  it('外链与 mailto/tel 保持原样', () => {
+    expect(normalizeAppPath('https://newlifex.com/cube')).toBe('https://newlifex.com/cube');
+    expect(normalizeAppPath('//cdn.example.com/a')).toBe('//cdn.example.com/a');
+    expect(normalizeAppPath('mailto:test@example.com')).toBe('mailto:test@example.com');
+  });
+});
 
 describe('trimTrailingSlash', () => {
   it('去掉末尾斜杠，根路径与空值保持 /', () => {

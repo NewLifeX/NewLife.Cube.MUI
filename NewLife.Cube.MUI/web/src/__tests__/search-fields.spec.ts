@@ -5,7 +5,9 @@ import {
   isUserSearchField,
   keepSelectedUser,
   mergeUserOptions,
+  normalizeSearchParams,
   planSearchField,
+  searchParamName,
   splitSearchFields,
   toUserOption,
   toUserId,
@@ -164,3 +166,31 @@ describe('planSearchField（SPA-20r 外键搜索不退化）', () => {
   });
 });
 
+describe('searchParamName 与 normalizeSearchParams', () => {
+  it('优先使用后端 queryName，缺失时回退字段名', () => {
+    expect(searchParamName(field('UserId', { queryName: 'userId' }))).toBe('userId');
+    expect(searchParamName(field('UserId'))).toBe('UserId');
+  });
+
+  it('多选数组转逗号字符串，空值不提交，保留 0 与 false', () => {
+    const fields = [
+      field('RoleId', { queryName: 'roleId', multiple: true }),
+      field('Status', { queryName: 'status', dataSource: { '0': '停用', '1': '启用' } }),
+      field('Keyword', { queryName: 'q' }),
+      field('Enable', { queryName: 'enable' }),
+    ];
+    expect(
+      normalizeSearchParams(
+        { roleId: [1, 2, 3], status: 0, q: '', enable: false, other: [4, 5] },
+        fields,
+      ),
+    ).toEqual({ roleId: '1,2,3', status: 0, other: '4,5', enable: false });
+    expect(normalizeSearchParams({ q: '  ' }, fields)).toEqual({ q: '  ' });
+    expect(normalizeSearchParams({ roleId: [''] }, fields)).toEqual({});
+  });
+
+  it('大小写不敏感识别多选键并合并字符串数组', () => {
+    const fields = [field('RoleId', { queryName: 'roleId', itemType: 'multipleSelect' })];
+    expect(normalizeSearchParams({ RoleID: ['2', '3'] }, fields)).toEqual({ RoleID: '2,3' });
+  });
+});

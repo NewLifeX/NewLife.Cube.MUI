@@ -34,6 +34,7 @@ import {
 import api from '@/api';
 import AiDiagnoseCard from '@/components/AiDiagnoseCard';
 import { getCurrentLanguage, t } from '@/i18n';
+import { normalizeAppPath } from '@/utils/route';
 
 /** 个人信息卡行标签，顺序与共享视图模型一致 */
 const profileLabels = () => [t('登录次数'), t('最近登录'), t('登录地址'), t('注册时间')];
@@ -91,6 +92,12 @@ function MonitorCardBody({ points }: { points: MonitorPoint[] }) {
 
 export default function Home() {
   const navigate = useNavigate();
+  const goTo = (url: string) => {
+    const path = normalizeAppPath(url);
+    if (!path) return;
+    if (/^https?:\/\//i.test(path)) window.open(path, '_blank', 'noopener');
+    else navigate(path);
+  };
   const loader = useMemo(() => createWorkbenchLoader(api), []);
   const layoutLoader = useMemo(() => createWidgetLayoutLoader(api), []);
   const [raw, setRaw] = useState<WorkbenchData | null>(null);
@@ -345,7 +352,7 @@ export default function Home() {
                   borderColor: KPI_COLORS[kpi.color] ?? KPI_COLORS.blue,
                   cursor: kpi.url ? 'pointer' : 'default',
                 }}
-                onClick={() => (kpi.url ? navigate(kpi.url) : undefined)}
+                      onClick={() => (kpi.url ? goTo(kpi.url) : undefined)}
               >
                 <CardContent>
                   <Typography variant="body2" color="text.secondary">
@@ -387,7 +394,7 @@ export default function Home() {
                       <Button size="small" onClick={() => hideWidget(widget.name)}>{t('隐藏')}</Button>
                     ) : null}
                   </Box>
-                  <WidgetContent widget={widget} monitorPoints={monitorPoints} onNavigate={(url) => navigate(url)} />
+                    <WidgetContent widget={widget} monitorPoints={monitorPoints} onNavigate={goTo} />
                 </CardContent>
               </Card>
             </Grid>
@@ -538,4 +545,3 @@ function WidgetContent({
 
   return <Typography color="text.secondary">{t('暂无数据')}</Typography>;
 }
-

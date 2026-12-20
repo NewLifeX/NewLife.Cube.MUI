@@ -50,6 +50,7 @@ interface TabsState {
   close: (id: string) => { nextActiveId: string | null };
   closeOthers: (id: string) => void;
   closeAll: () => { nextActiveId: string | null };
+  syncTitles: (resolve: (tab: TabItem) => string) => void;
 }
 
 const initialTabs = (() => {
@@ -100,5 +101,19 @@ export const useTabsStore = create<TabsState>((set, get) => ({
     const next = tabs[tabs.length - 1]?.id ?? null;
     set({ tabs, activeId: next ?? state.activeId });
     return { nextActiveId: next };
+  },
+
+  syncTitles: (resolve) => {
+    const state = get();
+    let changed = false;
+    const tabs = state.tabs.map((tab) => {
+      const title = resolve(tab);
+      if (!title || title === tab.title) return tab;
+      changed = true;
+      return { ...tab, title };
+    });
+    if (!changed) return;
+    writeTabs(tabs);
+    set({ tabs });
   },
 }));

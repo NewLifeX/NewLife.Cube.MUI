@@ -173,6 +173,61 @@ export function keepSelectedUser(previous: UserOption[], selectedId?: number): U
   const current = selectedId ? previous.find((item) => item.value === selectedId) : undefined;
   return current ? [current] : [];
 }
+
+/**
+ * 搜索提交参数名：后端按小驼峰下发 queryName，缺失时回退字段名。
+ *
+ * @param mapping 搜索字段映射
+ * @returns 提交/回显用的参数名
+ */
+export function searchParamName(mapping: FieldMapping): string {
+  return mapping.field.queryName || mapping.field.name;
+}
+
+/** 是否多选搜索项（值可能为数组，提交前需合并为逗号字符串） */
+export function isMultiSearchField(mapping: FieldMapping): boolean {
+  const field = mapping.field;
+  const itemType = String(field.itemType ?? '').trim().toLowerCase();
+  return (
+    field.multiple === true ||
+    mapping.widget === 'lovMulti' ||
+    itemType === 'multipleselect' ||
+    itemType === 'lovtablemulti'
+  );
+}
+
+/**
+ * 归一搜索请求参数：空值剔除、多选数组转逗号字符串（兼容 queryName 与 PascalCase）。
+ *
+ * @param params 搜索表单当前值
+ * @param fields 搜索字段元数据
+ * @returns 可直接提交给后端的新对象
+ */
+export function normalizeSearchParams(
+  params: Record<string, unknown>,
+  fields: FieldMapping[],
+): Record<string, unknown> {
+  const multiKeys = new Set(fields.filter(isMultiSearchField).map((item) => searchParamName(item).toLowerCase()));
+  const out: Record<string, unknown> = {};
+  for (const [key, raw] of Object.entries(params ?? {})) {
+    if (raw === undefined || raw === null || raw === '') continue;
+    if (Array.isArray(raw)) {
+      const joined = raw.filter((item) => item !== undefined && item !== null && item !== '').map(String).join(',');
+      if (!joined) continue;
+      out[key] = joined;
+      continue;
+    }
+    if (multiKeys.has(key.toLowerCase())) {
+      const joined = String(raw).trim();
+      if (!joined) continue;
+      out[key] = joined;
+      continue;
+    }
+    out[key] = raw;
+  }
+  return out;
+}
+
 /**
  * 表单是否使用用户远程选择。
  *

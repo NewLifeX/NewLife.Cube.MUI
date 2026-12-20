@@ -19,6 +19,23 @@ export function trimTrailingSlash(pathname: string): string {
   return (pathname || '').replace(/\/+$/, '') || '/';
 }
 
+/**
+ * 归一化菜单/快捷入口地址，兼容历史 ASP.NET 根路径前缀。
+ *
+ * 例：`/~/Admin/Log`、`~/Admin/Log` → `/Admin/Log`；外链保持原样。
+ *
+ * @param url 原始地址
+ * @returns 可直接用于站内路由的地址
+ */
+export function normalizeAppPath(url: string): string {
+  const text = (url || '').trim();
+  if (!text || /^(?:https?:)?\/\//i.test(text) || /^(?:mailto|tel):/i.test(text)) return text;
+  let path = text;
+  if (path.startsWith('/~/')) path = path.slice(3);
+  else if (path.startsWith('~/')) path = path.slice(2);
+  return path.startsWith('/') ? path : `/${path}`;
+}
+
 export interface AiTarget {
   /** 区域名，如 Admin；非区域页面为空 */
   area: string;

@@ -102,7 +102,7 @@ import { usePageStore } from '@/hooks/usePageStore';
 import { useUserStore } from '@/stores/user';
 import { applyColumnPrefs, filterVisibleFields, loadColumnPrefs, type ColumnPrefs } from '@/utils/columnPrefs';
 import { buildTreeRows, detectTreeField, type TreeRow } from '@/utils/treeData';
-import { isUserSearchField, planSearchField, splitSearchFields } from '@/utils/searchFields';
+import { isUserSearchField, normalizeSearchParams, planSearchField, searchParamName, splitSearchFields } from '@/utils/searchFields';
 import { columnCellStyle, planColumnWidth, shouldShowFullText } from '@/utils/columnWidth';
 import { chartsNeedMap, probeCharts } from '@/utils/chartGate';
 import { CHINA_MAP_NAME, ensureChinaMap, normalizeMapChartOption } from '@/utils/chinaMap';
@@ -292,17 +292,19 @@ export default function DynamicPage() {
       const current = store.getState();
       const initial: Record<string, unknown> = { ...urlParams };
       for (const field of current.searchFields) {
-        const value = getFieldValue(urlParams, field.field.name);
-        if (value !== undefined) initial[field.field.name] = value;
+        const name = searchParamName(field);
+        const value = getFieldValue(urlParams, name) ?? getFieldValue(urlParams, field.field.name);
+        if (value !== undefined) initial[name] = value;
       }
+      const normalizedInitial = normalizeSearchParams(initial, current.searchFields);
       setSearchForm(initial);
-      setSearchParams(initial);
-      setAiListQuery(type, initial);
+      setSearchParams(normalizedInitial);
+      setAiListQuery(type, normalizedInitial);
 
       const tree = detectTreeField(current.listFields, current.pkField);
       current.setPagination(1, tree ? 1000 : current.pagination.pageSize);
       try {
-        await current.loadData(initial);
+        await current.loadData(normalizedInitial);
       } catch (error) {
         if (!cancelled) setListError((error as Error)?.message || t('加载失败'));
       }
@@ -453,6 +455,7 @@ export default function DynamicPage() {
   // 关键字项（kind=keyword）固定在查询按钮左侧，不参与条件折叠
   const searchGroups = useMemo(() => splitSearchFields(searchFields), [searchFields]);
   const keywordField = searchGroups.keyword;
+  const keywordName = keywordField ? searchParamName(keywordField) : '';
   const conditionFields = searchGroups.conditions;
   // 搜索条件过多时折叠（C-02）
   const visibleSearchFields = searchExpanded ? conditionFields : conditionFields.slice(0, 6);
@@ -518,11 +521,12 @@ export default function DynamicPage() {
   }, [searchParams, store, withSort]);
 
   const applySearch = useCallback(() => {
-    setSearchParams(searchForm);
-    setAiListQuery(type, searchForm);
+    const normalized = normalizeSearchParams(searchForm, searchFields);
+    setSearchParams(normalized);
+    setAiListQuery(type, normalized);
     store.getState().setPagination(1);
-    void store.getState().loadData(withSort(searchForm));
-  }, [searchForm, store, type, withSort]);
+    void store.getState().loadData(withSort(normalized));
+  }, [searchForm, searchFields, store, type, withSort]);
 
   const resetSearch = useCallback(() => {
     setSearchForm({});
@@ -1233,19 +1237,20 @@ export default function DynamicPage() {
             <Stack direction="row" spacing={1.5} useFlexGap sx={{ flexWrap: 'wrap', alignItems: 'center' }}>
               {visibleSearchFields.map((mapping) => {
                 const field = mapping.field;
+                const paramName = searchParamName(mapping);
                 if (isUserSearchField(mapping)) {
                   return (
                     <Box key={field.name} sx={{ minWidth: 180 }}>
                       <UserSearchSelect
-                        value={searchForm[field.name] as number | string | null | undefined}
-                        onChange={(value) => setSearchForm((prev) => ({ ...prev, [field.name]: value }))}
+                        value={searchForm[paramName] as number | string | null | undefined}
+                        onChange={(value) => setSearchForm((prev) => ({ ...prev, [paramName]: value }))}
                         label={field.displayName || field.name}
                         size="small"
                       />
                     </Box>
                   );
                 }
-                const values = [field.name, ...(field.kind === 'range' && field.end ? [field.end] : [])];
+                const values = [paramName, ...(field.kind === 'range' && field.end ? [field.end] : [])];
                 return values.map((name, index) => (
                   <Box key={name} sx={{ minWidth: 180 }}>
                     <FieldInput
@@ -1267,8 +1272,8 @@ export default function DynamicPage() {
                     size="small"
                     fullWidth
                     placeholder={t('请输入{{name}}', { name: keywordField.field.displayName || t('关键字') })}
-                    value={searchForm[keywordField.field.name] == null ? '' : String(searchForm[keywordField.field.name])}
-                    onChange={(e) => setSearchForm((prev) => ({ ...prev, [keywordField.field.name]: e.target.value }))}
+                    value={searchForm[keywordName] == null ? '' : String(searchForm[keywordName])}
+                    onChange={(e) => setSearchForm((prev) => ({ ...prev, [keywordName]: e.target.value }))}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
                         e.preventDefault();
