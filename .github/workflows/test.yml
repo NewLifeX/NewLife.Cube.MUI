@@ -132,6 +132,19 @@ jobs:
         E2E_NO_WEBSERVER: '1'
       run: pnpm exec playwright test --timeout=180000 --global-timeout=1200000
 
+    - name: Run mock E2E
+      working-directory: E2ETest
+      env:
+        E2E_MOCK_BASE_URL: http://127.0.0.1:5299
+      run: |
+        (cd ../NewLife.Cube.MUI/web && pnpm exec vite preview --host 127.0.0.1 --port 5299 > /tmp/mui-preview.log 2>&1 &)
+        for i in $(seq 1 30); do
+          if curl -sf http://127.0.0.1:5299/ >/dev/null; then break; fi
+          sleep 1
+        done
+        curl -sf http://127.0.0.1:5299/ >/dev/null
+        pnpm exec playwright test -c playwright.mock.config.ts --timeout=180000 --global-timeout=600000
+
     - name: Upload E2E artifacts
       if: always()
       uses: actions/upload-artifact@v7

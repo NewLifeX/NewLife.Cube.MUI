@@ -83,7 +83,7 @@ test.describe('第三方 SSO 登录', () => {
     }));
     expect(saved).toEqual({ refresh: 'e2e-refresh', eligible: 'true', user: 'admin' });
 
-    await page.getByRole('button', { name: '用户' }).click();
+    await page.getByLabel('用户', { exact: true }).click();
     await page.getByRole('menuitem', { name: '退出登录' }).click();
     await expect(page).toHaveURL(/\/login/, { timeout: 15_000 });
     const cleared = await page.evaluate(() => ({
