@@ -344,6 +344,13 @@ const zhTW: Dictionary = {
   请选择租户: '請選擇租戶',
   登录配置加载失败: '登入設定載入失敗',
   '当前租户「{{name}}」下没有访问该页面的权限。': '目前租戶「{{name}}」下沒有存取此頁面的權限。',
+  安全评分: '安全評分',
+  密码强度: '密碼強度',
+  请输入原密码: '請輸入原密碼',
+  当前登录方式无需输入原密码: '目前登入方式無需輸入原密碼',
+  导出个人数据: '匯出個人資料',
+  已开启: '已開啟',
+  未开启: '未開啟',
 };
 
 const enUS: Dictionary = {
@@ -1089,6 +1096,13 @@ const enUS: Dictionary = {
   请选择租户: 'Select a tenant',
   登录配置加载失败: 'Failed to load sign-in configuration',
   '当前租户「{{name}}」下没有访问该页面的权限。': 'You do not have permission to access this page in tenant "{{name}}".',
+  安全评分: 'Security score',
+  密码强度: 'Password strength',
+  请输入原密码: 'Enter your current password',
+  当前登录方式无需输入原密码: 'No current password is required for this sign-in method',
+  导出个人数据: 'Export my data',
+  已开启: 'Enabled',
+  未开启: 'Not enabled',
 };
 
 const dictionaries: Partial<Record<CubeLanguage, Dictionary>> = {

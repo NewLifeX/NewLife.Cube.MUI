@@ -19,6 +19,7 @@ import {
   DialogContent,
   DialogContentText,
   DialogTitle,
+  LinearProgress,
   Stack,
   TextField,
   Typography,
@@ -29,6 +30,7 @@ import { useConfirm } from '@/components/ConfirmProvider';
 import { notify } from '@/stores/notice';
 import { logoutAndRedirect } from '@/stores/user';
 import { t } from '@/i18n';
+import { computeSecurityScore, PASSWORD_STRENGTH_MAX, scorePasswordStrength } from '@/utils/security';
 
 export default function Security() {
   const confirm = useConfirm();
@@ -53,6 +55,16 @@ export default function Security() {
   const [disableOpen, setDisableOpen] = useState(false);
   const [disableCode, setDisableCode] = useState('');
   const [closing, setClosing] = useState(false);
+  const [requireOldPass, setRequireOldPass] = useState(true);
+  const strength = scorePasswordStrength(newPassword);
+  const securityScore = computeSecurityScore({
+    enable: userInfo?.enable === true,
+    mailVerified: userInfo?.mailVerified === true,
+    mobileVerified: userInfo?.mobileVerified === true,
+    mfaEnabled,
+    mfaAvailable,
+  });
+  const strengthColor = strength >= 3 ? 'success.main' : strength === 2 ? 'warning.main' : 'error.main';
 
   useEffect(() => {
     api.user
@@ -61,6 +73,18 @@ export default function Security() {
         setMfaEnabled(!!res.data?.enabled);
         setMfaAvailable(!!res.data?.available);
       })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    api.user
+      .changePasswordPolicy()
+      .then((res) => {
+        if (res.code === 0 && typeof res.data?.requireOldPass === 'boolean') {
+          setRequireOldPass(res.data.requireOldPass);
+        }
+      })
+      // 接口不可用时保持保守默认：仍要求原密码，避免 SSO 判断缺失导致安全降级
       .catch(() => {});
   }, []);
 
@@ -101,6 +125,10 @@ export default function Security() {
   };
 
   const changePassword = async () => {
+    if (requireOldPass && !oldPassword) {
+      notify.warning(t('请输入原密码'));
+      return;
+    }
     if (!newPassword || !newPassword2) {
       notify.warning(t('请输入新密码'));
       return;
@@ -111,7 +139,11 @@ export default function Security() {
     }
     setChanging(true);
     try {
-      await api.user.changePassword({ oldPassword, newPassword, newPassword2 });
+      await api.user.changePassword({
+        ...(requireOldPass ? { oldPassword } : {}),
+        newPassword,
+        newPassword2,
+      });
       notify.success(t('密码修改成功'));
       setOldPassword('');
       setNewPassword('');
@@ -192,6 +224,50 @@ export default function Security() {
     <Box sx={{ maxWidth: 820, mx: 'auto' }}>
       <Card sx={{ mb: 2 }}>
         <CardContent>
+          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ alignItems: { xs: 'stretch', sm: 'center' } }}>
+            <Box sx={{ minWidth: 140 }}>
+              <Typography variant="subtitle1" color="text.secondary">
+                {t('安全评分')}
+              </Typography>
+              <Typography variant="h3" sx={{ fontWeight: 700, lineHeight: 1.1 }} aria-label={`${t('安全评分')} ${securityScore}`}>
+                {securityScore}
+                <Typography component="span" variant="body2" color="text.secondary">
+                  {' '}
+                  / 100
+                </Typography>
+              </Typography>
+            </Box>
+            <Box sx={{ flex: 1, minWidth: 0 }}>
+              <LinearProgress variant="determinate" value={securityScore} sx={{ height: 8, borderRadius: 4, mb: 1.5 }} />
+              <Stack direction="row" spacing={0.75} useFlexGap sx={{ flexWrap: 'wrap' }}>
+                <Chip
+                  size="small"
+                  color={userInfo?.mailVerified ? 'success' : 'default'}
+                  variant={userInfo?.mailVerified ? 'filled' : 'outlined'}
+                  label={`${t('邮箱')} · ${userInfo?.mailVerified ? t('已验证') : t('未验证')}`}
+                />
+                <Chip
+                  size="small"
+                  color={userInfo?.mobileVerified ? 'success' : 'default'}
+                  variant={userInfo?.mobileVerified ? 'filled' : 'outlined'}
+                  label={`${t('手机')} · ${userInfo?.mobileVerified ? t('已验证') : t('未验证')}`}
+                />
+                {mfaAvailable ? (
+                  <Chip
+                    size="small"
+                    color={mfaEnabled ? 'success' : 'default'}
+                    variant={mfaEnabled ? 'filled' : 'outlined'}
+                    label={`MFA · ${mfaEnabled ? t('已开启') : t('未开启')}`}
+                  />
+                ) : null}
+              </Stack>
+            </Box>
+          </Stack>
+        </CardContent>
+      </Card>
+
+      <Card sx={{ mb: 2 }}>
+        <CardContent>
           <Typography variant="subtitle1" sx={{ mb: 2 }}>
             {t('联系方式验证')}
           </Typography>
@@ -269,13 +345,18 @@ export default function Security() {
             {t('SSO 第三方登录用户可留空')}
           </Typography>
           <Stack spacing={2} sx={{ mt: 1.5, maxWidth: 480 }}>
-            <TextField
-              type="password"
-              label={t('原密码')}
-              value={oldPassword}
-              onChange={(event) => setOldPassword(event.target.value)}
-              autoComplete="current-password"
-            />
+            {requireOldPass ? (
+              <TextField
+                type="password"
+                label={t('原密码')}
+                value={oldPassword}
+                onChange={(event) => setOldPassword(event.target.value)}
+                autoComplete="current-password"
+                required
+              />
+            ) : (
+              <Alert severity="info">{t('当前登录方式无需输入原密码')}</Alert>
+            )}
             <TextField
               type="password"
               label={t('新密码')}
@@ -284,6 +365,26 @@ export default function Security() {
               autoComplete="new-password"
               helperText={t('要求 8 位起且包含数字、大小写字母和符号')}
             />
+            {newPassword ? (
+              <Box>
+                <Stack direction="row" spacing={0.5} sx={{ mb: 0.5 }} aria-hidden="true">
+                  {Array.from({ length: PASSWORD_STRENGTH_MAX }, (_, index) => (
+                    <Box
+                      key={index}
+                      sx={{
+                        flex: 1,
+                        height: 4,
+                        borderRadius: 2,
+                        bgcolor: index < strength ? strengthColor : 'action.disabledBackground',
+                      }}
+                    />
+                  ))}
+                </Stack>
+                <Typography variant="caption" color="text.secondary" data-testid="password-strength">
+                  {t('密码强度')} {strength} / {PASSWORD_STRENGTH_MAX}
+                </Typography>
+              </Box>
+            ) : null}
             <TextField
               type="password"
               label={t('确认新密码')}

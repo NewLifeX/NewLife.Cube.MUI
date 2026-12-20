@@ -23,7 +23,7 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
-import { Link as LinkIcon, Logout, Security as SafetyIcon, Upload } from '@mui/icons-material';
+import { CloudDownloadOutlined, Link as LinkIcon, Logout, Security as SafetyIcon, Upload } from '@mui/icons-material';
 import type { BindsResult, UserInfo } from '@newlifex/cube';
 import api from '@/api';
 import { useUserStore, logoutAndRedirect } from '@/stores/user';
@@ -33,6 +33,7 @@ import { notify } from '@/stores/notice';
 import { getCurrentLanguage, t } from '@/i18n';
 import { formatDate, isMinDate } from '@/utils/format';
 import TenantSummary from '@/pages/account/TenantSummary';
+import { downloadPersonalData } from '@/utils/personalData';
 
 export default function Profile() {
   const navigate = useNavigate();
@@ -43,6 +44,7 @@ export default function Profile() {
   const [form, setForm] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const uploadRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -132,6 +134,18 @@ export default function Profile() {
     }
   };
 
+  const exportPersonal = async () => {
+    setExporting(true);
+    try {
+      await downloadPersonalData((url, config) => api.client.get(url, config));
+      notify.success(t('导出成功'));
+    } catch {
+      notify.error(t('导出失败'));
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const avatar = profile?.avatar || userInfo?.avatar;
   const roles = profile?.roleName || userInfo?.roleName || t('用户');
   const connects = binds?.connects ?? [];
@@ -155,7 +169,15 @@ export default function Profile() {
                 {profile?.name || userInfo?.name || '—'}
               </Typography>
             </Box>
-            <Stack direction="row" spacing={1}>
+            <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
+              <Button
+                variant="outlined"
+                startIcon={<CloudDownloadOutlined />}
+                disabled={exporting}
+                onClick={() => void exportPersonal()}
+              >
+                {t('导出个人数据')}
+              </Button>
               <Button variant="outlined" startIcon={<SafetyIcon />} onClick={() => navigate('/profile/security')}>
                 {t('安全设置')}
               </Button>
