@@ -267,6 +267,14 @@ export default function DynamicPage() {
     const run = async () => {
       const urlParams = readUrlParams(location.search);
       setFixedParams(urlParams);
+      // 先等当前用户信息就绪，再按真实权限装载字段，避免菜单短暂只显示开发操作/缺导出入口
+      if (!useUserStore.getState().userInfo) {
+        try {
+          await useUserStore.getState().fetchUserInfo();
+        } catch {
+          /* 用户信息失败时由页面权限降级与后续 401 处理兜底 */
+        }
+      }
       try {
         await store.getState().loadFields();
       } catch (error) {
