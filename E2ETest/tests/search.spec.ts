@@ -51,7 +51,7 @@ test.describe('搜索区控件', () => {
     await pickOption(page, '在线', '是');
     await page.getByRole('button', { name: '搜索', exact: true }).click();
 
-    await expect.poll(() => urls.find((url) => url.includes('Online=true'))).toBeTruthy();
+    await expect.poll(() => urls.find((url) => url.includes('online=true'))).toBeTruthy();
     await expect(page.locator('.MuiTable-root')).toBeVisible();
 
     // 重置后条件清空
@@ -59,7 +59,7 @@ test.describe('搜索区控件', () => {
     await page.getByRole('button', { name: '重置' }).click();
     await expect.poll(() => urls.length).toBeGreaterThan(before);
     const reset = urls[urls.length - 1];
-    expect(reset).not.toContain('Online=');
+    expect(reset).not.toContain('online=');
   });
 
   test('枚举单选（性别）走字典值查询', async ({ page }) => {
@@ -70,7 +70,7 @@ test.describe('搜索区控件', () => {
     await pickOption(page, '性别', '女');
     await page.getByRole('button', { name: '搜索', exact: true }).click();
 
-    await expect.poll(() => urls.find((url) => url.includes('Sex=2'))).toBeTruthy();
+    await expect.poll(() => urls.find((url) => url.includes('sex=2'))).toBeTruthy();
     await expect(page.locator('.MuiTable-root')).toBeVisible();
   });
 
@@ -87,10 +87,10 @@ test.describe('搜索区控件', () => {
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: '搜索', exact: true }).click();
 
-    await expect.poll(() => urls.find((url) => url.includes('RoleId') && url.includes('DepartmentId'))).toBeTruthy();
-    const hit = urls.find((url) => url.includes('RoleId') && url.includes('DepartmentId'))!;
-    expect(hit).toContain('RoleId=1');
-    expect(hit).toContain('DepartmentId=3');
+    await expect.poll(() => urls.find((url) => url.includes('roleId') && url.includes('departmentId'))).toBeTruthy();
+    const hit = urls.find((url) => url.includes('roleId') && url.includes('departmentId'))!;
+    expect(hit).toContain('roleId=1');
+    expect(hit).toContain('departmentId=3');
     // 管理员没有部门，组合过滤后为空
     await expect(page.getByText('没有匹配的数据')).toBeVisible();
   });
@@ -129,7 +129,7 @@ test.describe('搜索区控件', () => {
     await page.getByRole('option', { name: '东城', exact: true }).click();
     await page.getByRole('button', { name: '搜索', exact: true }).click();
 
-    await expect.poll(() => urls.find((url) => url.includes('AreaId=110101'))).toBeTruthy();
+    await expect.poll(() => urls.find((url) => url.includes('areaId=110101'))).toBeTruthy();
   });
 
   test('数值区间、单数据源与 LOV：控件渲染并透传条件（meta 追加字段）', async ({ page }) => {

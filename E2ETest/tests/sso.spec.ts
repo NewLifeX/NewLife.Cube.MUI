@@ -61,6 +61,39 @@ test.describe('第三方 SSO 登录', () => {
     expect(page.url()).not.toContain('#token=');
   });
 
+  test('SSO 回跳保存刷新凭据，退出后彻底清除', async ({ page }) => {
+    const response = await page.request.post('/Auth/Login', { data: { username: 'admin', password: 'admin' } });
+    const body = await response.json();
+    const token = body.data?.accessToken || body.data?.access_token;
+    expect(token).toBeTruthy();
+
+    await page.goto('/login');
+    await page.evaluate(() => {
+      localStorage.clear();
+      sessionStorage.clear();
+    });
+    await page.goto(`/#token=${encodeURIComponent(token)}&refresh_token=e2e-refresh&u=admin`);
+    await page.waitForURL((url) => !url.pathname.startsWith('/login') && !url.hash.includes('token'), {
+      timeout: 25000,
+    });
+    const saved = await page.evaluate(() => ({
+      refresh: localStorage.getItem('refresh_token'),
+      eligible: localStorage.getItem('cube.tokenRefreshEligible'),
+      user: localStorage.getItem('cube.tokenRefreshUser'),
+    }));
+    expect(saved).toEqual({ refresh: 'e2e-refresh', eligible: 'true', user: 'admin' });
+
+    await page.getByRole('button', { name: '用户' }).click();
+    await page.getByRole('menuitem', { name: '退出登录' }).click();
+    await expect(page).toHaveURL(/\/login/, { timeout: 15_000 });
+    const cleared = await page.evaluate(() => ({
+      refresh: localStorage.getItem('refresh_token'),
+      eligible: localStorage.getItem('cube.tokenRefreshEligible'),
+      user: localStorage.getItem('cube.tokenRefreshUser'),
+    }));
+    expect(cleared).toEqual({ refresh: null, eligible: null, user: null });
+  });
+
   test('未绑定 SSO 回跳注册页并预填资料', async ({ page }) => {
     await page.route('**/Auth/OAuthPendingInfo*', async (route) => {
       await route.fulfill({
