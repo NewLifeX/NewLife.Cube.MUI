@@ -2,6 +2,7 @@ import { createApiClient, createCubeApi, type CubeApi, type TokenStorage } from 
 import { getCurrentLanguage, t } from '@/i18n';
 import { CUBE_TOKEN_EVENT } from '@/api/tokenEvents';
 import { notify } from '@/stores/notice';
+import { createTokenRefreshPolicy } from '@/utils/tokenRefresh';
 
 /** 从 Cookie 读取指定键（localStorage 丢失时回退） */
 function readCookie(key: string): string | null {
@@ -53,6 +54,14 @@ function handleUnauthorized(url?: string): void {
 
 const baseURL = import.meta.env.DEV ? '' : (import.meta.env.VITE_API_URL ?? '');
 
+/** 访问令牌过期后的自动续期策略（仅在记住登录或 SSO 回跳授予刷新资格时启用） */
+const tokenRefresh = createTokenRefreshPolicy({
+  getAccessToken: () => tokenStorage.getToken(),
+  setAccessToken: (token) => tokenStorage.setToken(token),
+  baseUrl: () => baseURL,
+  locale: () => getCurrentLanguage(),
+});
+
 /**
  * 全局 API 客户端
  *
@@ -63,6 +72,7 @@ const baseURL = import.meta.env.DEV ? '' : (import.meta.env.VITE_API_URL ?? '');
 export const api: CubeApi = createCubeApi({
   baseURL,
   tokenStorage,
+  tokenRefresh,
   tokenHeaderPrefix: 'Bearer ',
   metaCacheScope: () => getCurrentLanguage(),
   additionalRequestHeaders: () => ({ 'Accept-Language': getCurrentLanguage() }),

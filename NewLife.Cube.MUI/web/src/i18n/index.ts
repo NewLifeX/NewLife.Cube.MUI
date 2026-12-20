@@ -341,6 +341,9 @@ const zhTW: Dictionary = {
   用户不存在: '找不到使用者',
   加载失败: '載入失敗',
   基础资料: '基本資料',
+  请选择租户: '請選擇租戶',
+  登录配置加载失败: '登入設定載入失敗',
+  '当前租户「{{name}}」下没有访问该页面的权限。': '目前租戶「{{name}}」下沒有存取此頁面的權限。',
 };
 
 const enUS: Dictionary = {
@@ -1083,6 +1086,9 @@ const enUS: Dictionary = {
   没有权限查看该用户: 'You do not have permission to view this user',
   用户不存在: 'User not found',
   基础资料: 'Basic information',
+  请选择租户: 'Select a tenant',
+  登录配置加载失败: 'Failed to load sign-in configuration',
+  '当前租户「{{name}}」下没有访问该页面的权限。': 'You do not have permission to access this page in tenant "{{name}}".',
 };
 
 const dictionaries: Partial<Record<CubeLanguage, Dictionary>> = {

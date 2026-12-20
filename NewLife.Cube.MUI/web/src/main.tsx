@@ -11,12 +11,20 @@ import { getCurrentLanguage, isRtlLanguage } from './i18n';
 import { extractTokenFromHash } from '@newlifex/cube';
 import ToastHost from './components/ToastHost';
 import ConfirmProvider from './components/ConfirmProvider';
+import { parseLoginHash, rememberLoginSession, storeRefreshToken } from './utils/tokenRefresh';
 import './config/presets';
 
 // SSO 前端回调：后端在 source=front-end 场景重定向到 /#token=xxx，写入令牌后清理地址栏
-const ssoToken = extractTokenFromHash();
+const ssoLogin = parseLoginHash(window.location.hash);
+const ssoToken = ssoLogin.token || extractTokenFromHash();
 if (ssoToken) {
   api.tokenManager.setToken(ssoToken);
+  if (ssoLogin.refreshToken && ssoLogin.userName) {
+    storeRefreshToken(ssoLogin.refreshToken);
+    rememberLoginSession(true, ssoLogin.userName);
+  } else {
+    storeRefreshToken(null);
+  }
   window.history.replaceState(null, '', window.location.pathname + window.location.search);
 }
 

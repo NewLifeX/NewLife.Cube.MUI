@@ -1,5 +1,6 @@
 /** 状态页（401/403/404/429/500/503/离线） */
 import {
+  Alert,
   Box,
   Button,
   Card,
@@ -17,6 +18,7 @@ import BuildCircleOutlinedIcon from '@mui/icons-material/BuildCircleOutlined';
 import { useNavigate } from 'react-router-dom';
 import type { ReactElement } from 'react';
 import { t } from '@/i18n';
+import { useUserStore } from '@/stores/user';
 
 interface ErrorPageProps {
   status?: number | 'offline' | 'meta';
@@ -81,6 +83,13 @@ export default function ErrorPage({ status = 404, message, onRetry, page }: Erro
   const navigate = useNavigate();
   const key = String(status);
   const config = CONFIG[key] ?? CONFIG['404'];
+  const userInfo = useUserStore((state) => state.userInfo);
+  const tenantId = Number(userInfo?.tenantId ?? 0);
+  const tenantName =
+    userInfo?.tenantName || userInfo?.tenants?.find((item) => item.id === tenantId)?.name || '';
+  const showTenant = key === '403' && userInfo?.enableTenant === true && tenantId > 0 && !!tenantName;
+  const canSwitchTenant =
+    showTenant && (userInfo?.isSystemAdmin === true || (userInfo?.tenants?.filter((item) => item.id !== tenantId).length ?? 0) > 0);
 
   return (
     <Box sx={{ minHeight: '60vh', display: 'flex', alignItems: 'center', justifyContent: 'center', p: 2 }}>
@@ -94,6 +103,28 @@ export default function ErrorPage({ status = 404, message, onRetry, page }: Erro
           <Typography variant="body2" color="text.secondary" sx={{ mt: 1, mb: 2 }}>
             {t(config.hint)}
           </Typography>
+          {showTenant ? (
+            <Alert
+              severity="info"
+              data-testid="unauthorized-tenant"
+              data-cy="unauthorized-tenant"
+              sx={{ mb: 2, textAlign: 'left', alignItems: 'center' }}
+              action={
+                canSwitchTenant ? (
+                  <Button
+                    size="small"
+                    data-testid="unauthorized-switch-tenant"
+                    data-cy="unauthorized-switch-tenant"
+                    onClick={() => navigate('/profile/tenants')}
+                  >
+                    {t('切换租户')}
+                  </Button>
+                ) : undefined
+              }
+            >
+              {t('当前租户「{{name}}」下没有访问该页面的权限。', { name: tenantName })}
+            </Alert>
+          ) : null}
           {page ? <Chip size="small" variant="outlined" label={page} sx={{ mb: 1.5 }} /> : null}
           {message ? (
             <Typography variant="caption" color="error" sx={{ display: 'block', mb: 2, wordBreak: 'break-all' }}>

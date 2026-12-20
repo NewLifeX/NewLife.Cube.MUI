@@ -9,6 +9,7 @@ import { clearPageMetaCache } from '@newlifex/cube';
 import api from '@/api';
 import { CUBE_TOKEN_EVENT } from '@/api/tokenEvents';
 import { useNotifyStore } from '@/stores/notifications';
+import { clearRefreshSession } from '@/utils/tokenRefresh';
 
 // 切换用户/租户时清空元数据缓存（登录/登出都会触发）
 if (typeof window !== 'undefined') {
@@ -25,6 +26,7 @@ export async function logoutAndRedirect(): Promise<void> {
     await useUserStore.getState().logout();
   } finally {
     api.tokenManager.clearToken();
+    clearRefreshSession();
     useNotifyStore.getState().reset();
     if (typeof window !== 'undefined') window.location.href = '/login';
   }

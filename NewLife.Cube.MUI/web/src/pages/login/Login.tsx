@@ -20,6 +20,8 @@ import {
   Divider,
   FormControlLabel,
   IconButton,
+  MenuItem,
+  Select,
   Stack,
   TextField,
   ToggleButton,
@@ -43,6 +45,8 @@ import LanguageSwitch from '@/components/LanguageSwitch';
 import { useUserStore } from '@/stores/user';
 import { t } from '@/i18n';
 import { notify } from '@/stores/notice';
+import { loginTenantKey, resolveLoginTenant, type LoginTenantConfig } from '@/utils/loginTenant';
+import { applyRefreshCredentials, getRememberLogin } from '@/utils/tokenRefresh';
 
 type Mode = 'password' | 'sms' | 'mail';
 
@@ -71,7 +75,7 @@ export default function Login() {
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
   const [captchaCode, setCaptchaCode] = useState('');
-  const [remember, setRemember] = useState(false);
+  const [remember, setRemember] = useState(() => getRememberLogin());
   const [captcha, setCaptcha] = useState<CaptchaResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -83,12 +87,17 @@ export default function Login() {
   const [mfaError, setMfaError] = useState('');
   const mfaRef = useRef<MfaLoginLogic | null>(null);
   const [activation, setActivation] = useState<Partial<LoginResult> | null>(null);
+  const [mfaRemember, setMfaRemember] = useState(false);
+  const [mfaAccount, setMfaAccount] = useState('');
+  const [selectedTenantId, setSelectedTenantId] = useState<number | null>(null);
+  const [activeTenant, setActiveTenant] = useState(tenant ?? '');
+  const [tenantSwitching, setTenantSwitching] = useState(false);
+  const [configError, setConfigError] = useState('');
 
   // 多租户：后端已用 EnableTenant && LoginShowTenant 合成该开关，解析到租户时提示
-  // 共享包 LoginConfig 类型尚未含租户字段，按后端契约断言
-  const tenantCfg = config as (typeof config & { loginShowTenant?: boolean; tenantName?: string | null }) | null;
-  const tenantTip = tenantCfg?.loginShowTenant && tenantCfg.tenantName
-    ? t('正在登录：{{name}}', { name: tenantCfg.tenantName })
+  const tenantView = resolveLoginTenant(config as LoginTenantConfig | null, selectedTenantId);
+  const tenantTip = tenantView.showBanner
+    ? t('正在登录：{{name}}', { name: tenantView.currentName })
     : '';
   const loginCfg = config?.login;
   const registerCfg = config?.register;
@@ -108,11 +117,28 @@ export default function Login() {
       navigate(`/register?category=oauth&token=${encodeURIComponent(oauthCallbackToken)}`, { replace: true });
       return;
     }
-    api.user.getLoginConfig(tenant).then((res) => setConfig(res.data)).catch(() => {});
-    api.site
-      .getSite(tenant)
-      .then((res) => setSiteConfig(res.data))
-      .catch(() => {});
+    let cancelled = false;
+    setConfigError('');
+    setSelectedTenantId(null);
+    setActiveTenant(tenant ?? '');
+    void Promise.allSettled([api.user.getLoginConfig(tenant), api.site.getSite(tenant)]).then(([loginResult, siteResult]) => {
+      if (cancelled) return;
+      if (loginResult.status === 'fulfilled') {
+        if (loginResult.value.code !== 0) {
+          setConfigError(loginResult.value.message || t('登录配置加载失败'));
+        } else {
+          setConfig(loginResult.value.data ?? null);
+        }
+      } else {
+        setConfigError((loginResult.reason as Error)?.message || t('登录配置加载失败'));
+      }
+      if (siteResult.status === 'fulfilled' && siteResult.value.data) {
+        setSiteConfig(siteResult.value.data);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
     // 仅在租户/回跳参数变化时重新加载
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tenant, oauthCallbackToken]);
@@ -126,6 +152,31 @@ export default function Login() {
       setCaptcha(null);
     }
   }, []);
+
+  /** 登录页换租户：不改变登录态，只重新拉取该租户的登录配置与站点品牌 */
+  const switchLoginTenant = async (tenantId: number) => {
+    if (tenantSwitching) return;
+    const target = tenantView.options.find((item) => item.id === tenantId);
+    const key = loginTenantKey(target);
+    if (!key) return;
+    setTenantSwitching(true);
+    try {
+      const [loginRes, siteRes] = await Promise.all([api.user.getLoginConfig(key), api.site.getSite(key)]);
+      if (loginRes.code !== 0 || !loginRes.data) throw new Error(loginRes.message || t('切换租户失败'));
+      setConfig(loginRes.data);
+      setSelectedTenantId(tenantId);
+      setActiveTenant(key);
+      setConfigError('');
+      setCaptchaCode('');
+      if (siteRes.data) setSiteConfig(siteRes.data);
+      if (loginRes.data.login?.captcha) void refreshCaptcha();
+    } catch (error) {
+      // 切换失败保留原租户与当前配置，避免登录页整体不可用
+      notify.error((error as Error)?.message || t('切换租户失败'));
+    } finally {
+      setTenantSwitching(false);
+    }
+  };
 
   useEffect(() => {
     if (showCaptcha) void refreshCaptcha();
@@ -200,6 +251,8 @@ export default function Login() {
         setMfaToken(mfa);
         setMfaCode('');
         setMfaError('');
+        setMfaAccount(username);
+        setMfaRemember(mode === 'password' ? remember : true);
         return;
       }
 
@@ -208,7 +261,10 @@ export default function Login() {
         return;
       }
 
-      if (data?.accessToken) afterLogin();
+      if (data?.accessToken) {
+        applyRefreshCredentials(data, mode === 'password' ? remember : true, username);
+        afterLogin();
+      }
       else setError(response.message || t('用户名或密码错误'));
     } catch (err) {
       setError((err as Error)?.message || t('登录失败'));
@@ -221,7 +277,10 @@ export default function Login() {
   const verifyMfa = async () => {
     if (!mfaRef.current || !mfaCode) return;
     const result = await mfaRef.current.verify(mfaCode);
-    if (result?.accessToken) afterLogin();
+    if (result?.accessToken) {
+      applyRefreshCredentials(result, mfaRemember, mfaAccount);
+      afterLogin();
+    }
     else setMfaError(mfaRef.current.state.error || t('验证码错误'));
   };
 
@@ -393,11 +452,46 @@ export default function Login() {
             </Box>
 
           {tenantTip ? (
-            <Alert severity="info" sx={{ mb: 2 }}>
+            <Alert
+              severity="info"
+              data-testid="login-tenant-context"
+              data-cy="login-tenant-context"
+              sx={{ mb: 2, alignItems: 'center', flexWrap: 'wrap', '& .MuiAlert-action': { pl: 1, pt: 0 } }}
+              action={
+                tenantView.showSwitch ? (
+                  <Select
+                    size="small"
+                    displayEmpty
+                    value={tenantView.currentId ?? ''}
+                    disabled={tenantSwitching}
+                    onChange={(event) => void switchLoginTenant(Number(event.target.value))}
+                    inputProps={{ 'aria-label': t('切换租户') }}
+                    data-testid="login-tenant-switch"
+                    data-cy="login-tenant-switch"
+                    sx={{ minWidth: 140, bgcolor: 'background.paper' }}
+                  >
+                    <MenuItem value="" disabled>
+                      {t('请选择租户')}
+                    </MenuItem>
+                    {tenantView.options.map((item) => (
+                      <MenuItem key={item.id} value={item.id}>
+                        {item.name || item.code || String(item.id)}
+                      </MenuItem>
+                    ))}
+                  </Select>
+                ) : undefined
+              }
+            >
               {tenantTip}
             </Alert>
           ) : null}
-          
+
+          {configError ? (
+            <Alert severity="error" data-testid="login-config-error" sx={{ mb: 2 }}>
+              {configError}
+            </Alert>
+          ) : null}
+
           {error ? (
             <Alert severity="error" sx={{ mb: 2 }}>
               {error}
@@ -546,14 +640,30 @@ export default function Login() {
 
               <Box sx={{ display: 'flex', justifyContent: 'space-between', mt: 1 }}>
                 {showRegister ? (
-                  <Button size="small" onClick={() => navigate(`/register${params.toString() ? `?${params}` : ''}`)}>
+                  <Button
+                    size="small"
+                    onClick={() => {
+                      const query = new URLSearchParams(params);
+                      if (activeTenant) query.set('tenant', activeTenant);
+                      const search = query.toString();
+                      navigate(`/register${search ? `?${search}` : ''}`);
+                    }}
+                  >
                     {t('注册账号')}
                   </Button>
                 ) : (
                   <span />
                 )}
                 {loginCfg?.sms || loginCfg?.mail ? (
-                  <Button size="small" onClick={() => navigate('/forgot-password')}>
+                  <Button
+                    size="small"
+                    onClick={() => {
+                      const query = new URLSearchParams(params);
+                      if (activeTenant) query.set('tenant', activeTenant);
+                      const search = query.toString();
+                      navigate(`/forgot-password${search ? `?${search}` : ''}`);
+                    }}
+                  >
                     {t('忘记密码')}
                   </Button>
                 ) : null}
