@@ -70,18 +70,19 @@ jobs:
     # 两条发布通道：
     #   1) 仓库 Secrets 配了 NUGET_KEY（或 NUGET_API_KEY）时优先用长期 API Key，兼容每月轮换的旧流程；
     #   2) 未配置时才走 OIDC 可信发布（nuget.org 上需为 NewLifeX/NewLife.Cube.MUI 的发布工作流建策略）。
+    # GitHub Packages 使用仓库自带 GITHUB_TOKEN，先于外部 NuGet 信任策略执行，避免 NuGet 登录失败时连 GitHub 产物也丢失
+    - name: Publish to GitHub Packages
+      id: ghpackages
+      continue-on-error: true
+      run: |
+        dotnet nuget push ./out/*.nupkg --skip-duplicate --source https://nuget.pkg.github.com/NewLifeX/index.json --api-key ${{ github.token }}
+
     - name: NuGet login (OIDC)
       id: nuget-login
       if: env.HAS_NUGET_KEY != 'true'
       uses: NuGet/login@v1
       with:
         user: BigStone
-
-    - name: Publish to GitHub Packages
-      id: ghpackages
-      continue-on-error: true
-      run: |
-        dotnet nuget push ./out/*.nupkg --skip-duplicate --source https://nuget.pkg.github.com/NewLifeX/index.json --api-key ${{ github.token }}
 
     - name: Publish to NuGet.org
       id: nuget
@@ -96,7 +97,7 @@ jobs:
 
     - name: Create GitHub Release
       id: release
-      if: startsWith(github.ref, 'refs/tags/')
+      if: always() && startsWith(github.ref, 'refs/tags/') && steps.ghpackages.outcome == 'success'
       continue-on-error: true
       env:
         GH_TOKEN: ${{ github.token }}
