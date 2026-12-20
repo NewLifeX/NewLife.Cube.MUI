@@ -85,12 +85,15 @@ jobs:
     - name: NuGet login (OIDC)
       id: nuget-login
       if: github.event_name != 'pull_request' && env.HAS_NUGET_KEY != 'true'
+      # 仓库未配置 nuget.org Trusted Publishing 策略时不阻断已成功的 GitHub Packages 发布
+      continue-on-error: true
       uses: NuGet/login@v1
       with:
         user: BigStone
 
     - name: Publish to NuGet.org
-      if: github.event_name != 'pull_request'
+      id: nuget
+      if: github.event_name != 'pull_request' && (env.HAS_NUGET_KEY == 'true' || steps.nuget-login.outcome == 'success')
       env:
         NUGET_API_KEY: ${{ secrets.NUGET_KEY || secrets.NUGET_API_KEY || steps.nuget-login.outputs.NUGET_API_KEY }}
       run: |
@@ -99,3 +102,18 @@ jobs:
           exit 1
         fi
         dotnet nuget push ./out/*.nupkg --skip-duplicate --source https://api.nuget.org/v3/index.json --api-key "$NUGET_API_KEY"
+
+    - name: Publish summary
+      if: always()
+      run: |
+        {
+          echo "### Beta 发布结果"
+          echo ""
+          echo "| 渠道 | 结果 |"
+          echo "| --- | --- |"
+          echo "| GitHub Packages | ${{ steps.ghpackages.outcome }} |"
+          echo "| NuGet.org | ${{ steps.nuget.outcome }} |"
+          if [ "${{ steps.nuget.outcome }}" != "success" ]; then
+            echo "::warning::NuGet.org 未发布：请配置仓库 Secret NUGET_KEY，或在 nuget.org 为 NewLifeX/NewLife.Cube.MUI 的 publish-beta.yml 配置 Trusted Publishing 策略（用户 BigStone）。"
+          fi
+        } >> "$GITHUB_STEP_SUMMARY"
