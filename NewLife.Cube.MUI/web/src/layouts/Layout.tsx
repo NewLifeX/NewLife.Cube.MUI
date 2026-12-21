@@ -29,13 +29,17 @@ import {
   AccountCircle,
   AdminPanelSettings,
   Business,
+  ClearAllRounded,
+  CloseRounded,
   ExpandLess,
   ExpandMore,
   Folder as FolderIcon,
+  LayersClearOutlined,
   Logout,
   Menu as MenuIcon,
   Notifications,
   Person,
+  RefreshRounded,
   Search,
   Security,
   Settings,
@@ -884,6 +888,9 @@ export default function Layout() {
                 refreshCurrent();
               }}
             >
+              <ListItemIcon>
+                <RefreshRounded fontSize="small" aria-hidden="true" />
+              </ListItemIcon>
               {t('刷新当前页')}
             </MenuItem>
             <MenuItem
@@ -893,6 +900,9 @@ export default function Layout() {
                 handleCloseTab(activeTabId);
               }}
             >
+              <ListItemIcon>
+                <CloseRounded fontSize="small" aria-hidden="true" />
+              </ListItemIcon>
               {t('关闭当前标签')}
             </MenuItem>
             <Divider />
@@ -902,6 +912,9 @@ export default function Layout() {
                 closeOtherTabs(activeTabId);
               }}
             >
+              <ListItemIcon>
+                <LayersClearOutlined fontSize="small" aria-hidden="true" />
+              </ListItemIcon>
               {t('关闭其他')}
             </MenuItem>
             <MenuItem
@@ -914,6 +927,9 @@ export default function Layout() {
                 } else navigate('/home');
               }}
             >
+              <ListItemIcon>
+                <ClearAllRounded fontSize="small" aria-hidden="true" />
+              </ListItemIcon>
               {t('关闭全部')}
             </MenuItem>
           </Menu>
@@ -931,6 +947,9 @@ export default function Layout() {
             disabled={!tabMenuState.refresh}
             onClick={() => handleTabMenuAction('refresh')}
           >
+            <ListItemIcon>
+              <RefreshRounded fontSize="small" aria-hidden="true" />
+            </ListItemIcon>
             {t('刷新当前页')}
           </MenuItem>
           <Divider />
@@ -939,6 +958,9 @@ export default function Layout() {
             disabled={!tabMenuState.close}
             onClick={() => handleTabMenuAction('close')}
           >
+            <ListItemIcon>
+              <CloseRounded fontSize="small" aria-hidden="true" />
+            </ListItemIcon>
             {t('关闭当前标签')}
           </MenuItem>
           <MenuItem
@@ -946,6 +968,9 @@ export default function Layout() {
             disabled={!tabMenuState.closeOthers}
             onClick={() => handleTabMenuAction('closeOthers')}
           >
+            <ListItemIcon>
+              <LayersClearOutlined fontSize="small" aria-hidden="true" />
+            </ListItemIcon>
             {t('关闭其他')}
           </MenuItem>
           <MenuItem
@@ -953,6 +978,9 @@ export default function Layout() {
             disabled={!tabMenuState.closeAll}
             onClick={() => handleTabMenuAction('closeAll')}
           >
+            <ListItemIcon>
+              <ClearAllRounded fontSize="small" aria-hidden="true" />
+            </ListItemIcon>
             {t('关闭全部')}
           </MenuItem>
         </Menu>
