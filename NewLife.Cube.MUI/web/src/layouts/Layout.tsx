@@ -338,6 +338,7 @@ export default function Layout() {
     }
     void fetchMenus().catch(() => {});
     void fetchUserInfo().catch(() => {});
+    void app.fetchSkinSetting();
     api.site
       .getSite()
       .then((res) => {

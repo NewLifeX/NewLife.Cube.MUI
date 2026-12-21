@@ -1,7 +1,7 @@
 /**
  * 设置中心（H-04）
  *
- * 5 个单对象配置（Core/Cube/Sys/XCode/Star）复用 ConfigPage 按分类 Tabs 编辑；
+ * 6 个单对象配置（Core/Cube/MUI/Sys/XCode/Star）复用 ConfigPage 按分类 Tabs 编辑；
  * 4 个列表型配置（邮件/短信/OAuth/参数）给出入口，跳转通用实体页。
  */
 import { useState } from 'react';
@@ -25,6 +25,7 @@ import { t } from '@/i18n';
 const CONFIG_PAGES = [
   { key: 'core', type: '/Admin/Core', label: '系统核心' },
   { key: 'cube', type: '/Admin/Cube', label: '魔方设置' },
+  { key: 'mui', type: '/Admin/MUI', label: 'MUI 皮肤设置' },
   { key: 'sys', type: '/Admin/Sys', label: '系统配置' },
   { key: 'xcode', type: '/Admin/XCode', label: '数据中间件' },
   { key: 'star', type: '/Admin/Star', label: '星标设置' },

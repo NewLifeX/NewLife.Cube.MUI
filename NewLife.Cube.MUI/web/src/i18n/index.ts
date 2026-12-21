@@ -203,6 +203,7 @@ const zhTW: Dictionary = {
   注册: '註冊',
   首页: '首頁',
   工作台: '工作台',
+  'MUI 皮肤设置': 'MUI 皮膚設定',
   个人资料: '個人資料',
   安全设置: '安全設定',
   界面语言: '介面語言',
@@ -873,6 +874,7 @@ const enUS: Dictionary = {
   '工作台与个人中心': 'Dashboard and profile',
   '系统管理': 'System',
   '设置中心': 'Settings center',
+  'MUI 皮肤设置': 'MUI skin settings',
   // 管理页
   '角色权限': 'Role permissions',
   '角色列表': 'Roles',
