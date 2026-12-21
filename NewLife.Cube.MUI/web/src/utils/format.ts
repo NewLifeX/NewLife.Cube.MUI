@@ -6,7 +6,7 @@
  */
 import type { DataField } from '@newlifex/cube';
 import { t } from '@/i18n';
-import { timeSpanToSeconds, timeSpanUnitOfDescription } from '@newlifex/cube';
+import { getFieldValue, timeSpanToSeconds, timeSpanUnitOfDescription } from '@newlifex/cube';
 
 /** 单元格呈现类型 */
 export type CellControl =
@@ -379,4 +379,12 @@ export function jsonPreview(value: unknown, maxLength = 120): string {
   if (maxLength <= 0) return '';
   const line = compactJsonText(value).replace(/[\r\n\t]+/g, ' ');
   return line.length > maxLength ? `${line.slice(0, maxLength)}…` : line;
+}
+
+/** 链接 URL 模板中的 {字段} 是否都有行值；没有占位符视为有效（空 TraceId 不生成星尘坏链接） */
+export function linkTemplateHasValue(template: string, row: Record<string, unknown>): boolean {
+  return Array.from(template.matchAll(/\{(\w+)\}/g), (match) => match[1]).every((key) => {
+    const value = getFieldValue(row, key);
+    return value !== undefined && value !== null && value !== '';
+  });
 }

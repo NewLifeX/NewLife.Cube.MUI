@@ -107,7 +107,7 @@ import { columnCellStyle, planColumnWidth, shouldShowFullText } from '@/utils/co
 import { chartsNeedMap, probeCharts } from '@/utils/chartGate';
 import { CHINA_MAP_NAME, ensureChinaMap, normalizeMapChartOption } from '@/utils/chinaMap';
 import { isAuditList, classifyFieldPurpose as classifyPurpose, isDetailColumn, orderAuditFields, toDetailText } from '@/utils/logView';
-import { formatFieldValue, formatJsonText, resolveCellControl } from '@/utils/format';
+import { formatFieldValue, formatJsonText, linkTemplateHasValue, resolveCellControl } from '@/utils/format';
 import { coerceFormValues, groupFieldsByCategory, normalizeFormModel, validateFormFields } from '@/utils/form';
 import { blobExt, dateStamp, downloadBlob } from '@/utils/download';
 import { downloadImportErrorCsv, readApiEnvelope, readImportReport, type ImportReport } from '@/utils/importReport';
@@ -944,7 +944,7 @@ export default function DynamicPage() {
     if (mapping.widget === 'switch') {
       return <Chip size="small" label={value ? t('是') : t('否')} color={value ? 'success' : 'default'} />;
     }
-    if (field.url) {
+    if (field.url && linkTemplateHasValue(field.url, row)) {
       const href = resolveUrl(field.url, row);
       const text = field.text
         ? field.text.replace(/\{(\w+)\}/g, (_, key: string) => String(getFieldValue(row, key) ?? ''))

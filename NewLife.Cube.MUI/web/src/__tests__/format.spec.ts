@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DataField } from '@newlifex/cube';
-import { formatFieldValue, formatDate, formatJsonText, compactJsonText, isMinDate, resolveCellControl } from '@/utils/format';
+import { formatFieldValue, formatDate, formatJsonText, compactJsonText, isMinDate, linkTemplateHasValue, resolveCellControl } from '@/utils/format';
 
 function field(name: string, itemType?: string, extra: Partial<DataField> = {}): DataField {
   return { name, displayName: name, itemType, ...extra };
@@ -57,5 +57,15 @@ describe('formatFieldValue', () => {
     expect(formatJsonText('{"a":1}')).toBe('{\n  "a": 1\n}');
     expect(compactJsonText('{\n  "a": 1\n}')).toBe('{"a":1}');
     expect(formatFieldValue('{"a":1}', field('Config', 'json'))).toBe('{"a":1}');
+  });
+});
+
+describe('linkTemplateHasValue', () => {
+  it('占位字段缺失/为空时拦截坏链接，静态链接与有效值放行', () => {
+    const template = 'http://trace/{TraceId}';
+    expect(linkTemplateHasValue(template, { traceId: '' })).toBe(false);
+    expect(linkTemplateHasValue(template, {})).toBe(false);
+    expect(linkTemplateHasValue(template, { TraceId: 'abc' })).toBe(true);
+    expect(linkTemplateHasValue('/Admin/TenantUser/Manage?tenantId=1', {})).toBe(true);
   });
 });
