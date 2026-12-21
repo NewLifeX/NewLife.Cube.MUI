@@ -1057,9 +1057,26 @@ export default function DynamicPage() {
       <Chip
         size="small"
         color={yes ? 'success' : 'error'}
-        variant={yes ? 'filled' : 'outlined'}
-        label={yes ? t('成功') : t('审计失败')}
-        sx={{ fontWeight: 600, minWidth: 56 }}
+        variant="filled"
+        label={
+          <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+            <Box component="span" aria-hidden="true" sx={{ fontSize: 11, lineHeight: 1 }}>{yes ? '✓' : '✕'}</Box>
+            <span>{yes ? t('成功') : t('失败')}</span>
+          </Box>
+        }
+        sx={{
+          fontWeight: 600,
+          minWidth: 68,
+          height: 26,
+          borderRadius: '999px',
+          color: yes ? '#047857' : '#b91c1c',
+          border: `1px solid ${yes ? '#a7f3d0' : '#fecaca'}`,
+          background: yes
+            ? 'linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%)'
+            : 'linear-gradient(135deg, #fef2f2 0%, #fee2e2 100%)',
+          boxShadow: '0 1px 2px rgba(15, 23, 42, 0.05)',
+          '& .MuiChip-label': { px: 1.25, fontSize: 12 },
+        }}
       />
     );
   };

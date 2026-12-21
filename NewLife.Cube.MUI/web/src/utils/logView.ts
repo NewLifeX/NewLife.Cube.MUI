@@ -3,7 +3,7 @@
  *
  * 日志不是普通 CRUD：审计时先看「成功/失败」结论，再读「详细信息」。
  * 这里只做版式决策，渲染仍由 DynamicPage 统一负责：
- * - 结论列（成功/失败、Result）前置成醒目标签；
+ * - 结论列（成功/失败、Result）作为醒目标签；
  * - 详细信息列（Remark/Message/Details）按剩余宽度摊开，给足区间；
  * - 无权限点击跳转的追踪列弱化。
  */
@@ -53,16 +53,13 @@ export function isAuditList(fields: Array<{ field: DataField }> | null | undefin
 }
 
 /**
- * 按审计场景重排字段：结论列前置，其余保持元数据顺序
+ * 按审计场景取字段：遵循后端 meta.list 下发的固定字段顺序，不在前端重排。
  *
  * @param fields 列表字段（FieldMapping 或含 field 的结构）
- * @returns 重排后的新数组（不修改入参）
+ * @returns 原顺序的字段数组副本（不修改入参）
  */
 export function orderAuditFields<T extends { field: DataField }>(fields: T[]): T[] {
-  const verdict = fields.filter((item) => classifyFieldPurpose(item.field) === 'verdict');
-  if (!verdict.length) return fields;
-  const rest = fields.filter((item) => classifyFieldPurpose(item.field) !== 'verdict');
-  return [...verdict, ...rest];
+  return [...(fields ?? [])];
 }
 
 /**

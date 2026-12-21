@@ -33,11 +33,10 @@ describe('日志审计版式（真实 /api/Admin/Log/meta 形状）', () => {
     expect(classifyFieldPurpose(success.field)).toBe('verdict');
   });
 
-  it('真实日志列表判定为审计型，且结论列前置到首位', () => {
+  it('真实日志列表判定为审计型，字段顺序遵循后端 meta.list', () => {
     expect(isAuditList(realList)).toBe(true);
     const ordered = orderAuditFields(realList).map((item) => item.field.name);
-    expect(ordered[0]).toBe('Success');
-    expect(ordered).toEqual(['Success', 'Category', 'Action', 'Remark', 'LinkId', 'UserName', 'TraceId', 'CreateTime']);
+    expect(ordered).toEqual(realList.map((item) => item.field.name));
   });
 
   it('详情列仅审计型列表加宽；只有结论列或只有详情列都不算审计型', () => {
@@ -49,12 +48,12 @@ describe('日志审计版式（真实 /api/Admin/Log/meta 形状）', () => {
     expect(isAuditList(null)).toBe(false);
   });
 
-  it('结论列前置，其余保持原顺序', () => {
+  it('字段保持后端下发顺序', () => {
     const fields = [mapping('CreateTime'), mapping('Category'), mapping('Success'), mapping('Remark')];
     expect(orderAuditFields(fields).map((item) => item.field.name)).toEqual([
-      'Success',
       'CreateTime',
       'Category',
+      'Success',
       'Remark',
     ]);
   });
