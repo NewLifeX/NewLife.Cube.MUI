@@ -16,7 +16,7 @@
     "@emotion/styled": "^11.14.1",
     "@mui/icons-material": "^9.6.0",
     "@mui/material": "^9.6.0",
-    "@newlifex/cube": "0.3.0-beta.20261219164719",
+    "@newlifex/cube": "0.3.0-beta.20261222043848",
     "echarts": "^6.1.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
